@@ -5,30 +5,46 @@ This document describes the comprehensive 4-step workflow for tuning and validat
 
 ---
 
+## Before you start: Push Check
+
+If the odom pod is loose or unplugged, every result is wrong. Tap **"7. PUSH CHECK"** in the menu and push the robot by hand to test it. [PUSH_CHECK.md](PUSH_CHECK.md) explains the messages.
+
+The **SKIP** button (X) stops a test while the robot is moving, or skips it before it starts, and leaves it out of the results. PUSH_CHECK.md covers that too.
+
+**"5. HEALTH CHECK"** in the menu shows the battery and drive motor temperatures.
+
+---
+
 ## Step 1: IMU Validation ✓
 
-**Purpose**: Verify that the IMU (Inertial Measurement Unit) is correctly placed and functioning properly.
+**Purpose**: Check that the IMU (inertial sensor) is mounted well and reads correctly.
 
 ### What the test does:
-- Measures heading/rotation accuracy
-- Checks IMU sensor calibration
-- Validates that the robot knows its orientation
+
+| Test | What happens | Passes when |
+|------|--------------|-------------|
+| 1. Static drift | Robot sits still for 10 s | Heading drifts less than 0.5° |
+| 2. Motor vibration | All drive motors run at full speed for 5 s while you hold or lift the robot | Heading drifts less than 1° |
+| 3. Drive vibration | Robot drives 48" straight, then returns | Heading changes less than 2° |
+| 4. Turn accuracy | Robot turns to 90°, 180°, 270° and 0° | Every turn ends within 5° |
+| 5. 3x rotation | Robot spins three full turns and you line it up with a tape line again | IMU is within 12° of the tape line |
 
 ### How to run:
-1. From the **Tuning Menu**, tap **"1. IMU VALIDATION"**
-2. Place the robot on a flat space, pointing in a known direction
-3. The robot will turn through various angles (45°, 90°, 180°, 270°, etc.)
-4. Observe the brain screen to see if heading measurements are accurate
-5. The test will log results to `/usd/imu_validation.csv`
+1. Put a straight **tape line** on a flat floor. Test 5 needs it.
+2. Clear 6 feet ahead of the robot and room for it to spin.
+3. From the **Tuning Menu**, tap **"1. IMU VALIDATION"** and follow the screen.
+4. After each test you can run it again or go on. Results go to `/usd/imu_validation.csv`.
 
-### What to look for:
-- ✅ **PASS**: All turns settle quickly, heading errors < 2°
-- ❌ **FAIL**: Large heading errors, oscillation, or timeout errors
-  - If failed, recalibrate IMU (calibrate on flat surface with no tilt)
+**⚠️ Safety:** hold or lift the robot for test 2. Tests 2 and 5 wait until you tap **READY** or press A. The first test, test 3 and test 4 start by themselves after 60 seconds.
+
+### If a test fails:
+- **Tests 1 to 3**: check that the IMU is level, firmly mounted and away from the motors
+- **Test 4**: tune the angular PID first (Step 3), then run it again. This test compares the IMU with itself, so it checks your turning, not the IMU
+- **Test 5**: line the robot up again carefully. If it still fails, check the IMU mount
 
 ### When to continue:
-- **Proceed to Step 2** only if IMU validation passes
-- If IMU is faulty, tuning will be unreliable
+- Go on once tests 1, 2, 3 and 5 pass. Test 4 can wait until after Step 3.
+- If the IMU is faulty, tuning will be unreliable
 
 ---
 
@@ -49,23 +65,28 @@ This document describes the comprehensive 4-step workflow for tuning and validat
 
 ### How to run:
 1. From the **Tuning Menu**, tap **"3. LATERAL PID TUNING"**
-2. Clear a **6-foot straight path** in front of the robot
-3. Place the robot at the starting line pointing straight
-4. The robot will run up to **10 rounds** of tests
-5. After each round, tap one of 7 buttons describing what you observed
+2. Clear at least **80 inches** straight ahead of the robot. The longest drive is 72", and it can overshoot
+3. Mark the starting spot with tape and point the robot straight ahead
+4. Check the starting kP and kD on the input screen, then start. The robot runs up to **10 rounds** of 8 drives. Put it back on the tape mark after each drive
+5. After each round, tap the button that best describes what you saw
 6. The system will adjust kP and kD values based on your feedback
-7. Repeat until you select **"6. LOOKS GOOD!"**
+7. Repeat until you tap **"6. LOOKS GOOD!"**, which always ends tuning with the current values
 
 ### How to respond to observations:
 
-| Button | What to do |
-|--------|-----------|
-| **1. OVERSHOOT** | Robot moved too far past the target | → kP decreased |
-| **2. UNDERSHOOT** | Robot didn't reach the target | → kP increased |
-| **3. OSCILLATES** | Robot wobbled/oscillated | → kD decreased |
-| **4. TOO SLOW** | Robot moved slowly or timed out | → kP/kD increased |
-| **5. TOO AGGRESSIVE** | Robot jerked abruptly/fast snap | → kP/kD decreased |
-| **6. LOOKS GOOD!** | Movement is smooth and accurate | → Test exits, values saved |
+| Button | What you saw | What the tuner changes |
+|--------|--------------|------------------------|
+| **1. OVERSHOOT** | Robot went past the target | Raises kD. Also lowers kP if the overshoot is large or keeps happening |
+| **2. UNDERSHOOT** | Robot stopped short | Raises kP. Also lowers kD a little if it keeps happening |
+| **3. OSCILLATES** | Robot wobbled around the target | Lowers kP and raises kD |
+| **4. TOO SLOW** | Robot was slow or timed out | Raises kP and lowers kD |
+| **5. TOO AGGRO** | Robot jerked or snapped | Lowers kP and raises kD |
+| **6. LOOKS GOOD!** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
+| **EXIT** | You want to stop | Puts back the values you started with |
+
+If you don't tap anything for 15 seconds, the tuner uses its own reading of the round. Press X to accept that reading right away.
+
+If no round is accepted after 10 rounds, the tuner finishes on the best values it tested.
 
 ### Final values:
 When the test completes, you'll see:
@@ -75,7 +96,7 @@ FINAL: kP = X.XX   kD = X.XX
 Started: kP=X.XX kD=X.XX
 ```
 
-**📝 IMPORTANT: Write down the FINAL kP and kD values!**
+**📝 IMPORTANT: Write down the FINAL kP and kD values!** The brain forgets them when the program stops.
 
 Example:
 ```
@@ -88,6 +109,8 @@ kD = 10.20
 - **kP**: 1.0 to 8.0 (typical: 2.5 to 4.5)
 - **kD**: 3.0 to 20.0 (typical: 8.0 to 12.0)
 
+These are only a guide, and your robot may need values outside them. This project's own robot starts at kP 5.5 and kD 22.
+
 ---
 
 ## Step 3: Angular (Rotation) PID Tuning 🔄
@@ -95,7 +118,7 @@ kD = 10.20
 **Purpose**: Tune the kP and kD values for **angular / rotation movement**.
 
 ### What the test does:
-- Turns the robot to various angles (45°, 90°, 135°, 180°, 270°, 330°)
+- Turns the robot to various angles (45°, 135°, 90°, 270°, 180°, 330°, then back to 0°)
 - Measures heading accuracy (how far off the target angle it ends up)
 - Auto-classifies rotation behavior:
   - **Overshoot**: Robot rotates past the target angle
@@ -108,21 +131,28 @@ kD = 10.20
 ### How to run:
 1. From the **Tuning Menu**, tap **"2. ANGULAR PID TUNING"**
 2. Clear a **4-foot square area** around the robot (it will rotate in place)
-3. The robot will run up to **10 rounds** of turn tests
-4. After each round, tap what you observed (same 7 buttons as lateral tuning)
+3. Check the starting kP and kD on the input screen, then start. The robot runs up to **10 rounds** of 7 turns
+4. After each round, tap what you saw (same 7 buttons as lateral tuning)
 5. The system adjusts kP and kD based on your feedback
-6. Repeat until you select **"6. LOOKS GOOD!"**
+6. Repeat until you tap **"6. LOOKS GOOD!"**, which always ends tuning with the current values
 
 ### How to respond to observations:
 
-| Button | What to do |
-|--------|-----------|
-| **1. OVERSHOOT** | Rotated too far past the target angle | → kP decreased |
-| **2. UNDERSHOOT** | Didn't rotate far enough | → kP increased |
-| **3. OSCILLATES** | Wobbled side-to-side during rotation | → kD decreased |
-| **4. TOO SLOW** | Rotation was slow/timed out | → kP/kD increased |
-| **5. TOO AGGRESSIVE** | Very jerky/fast rotation | → kP/kD decreased |
-| **6. LOOKS GOOD!** | Smooth and accurate rotation | → Test exits, values saved |
+| Button | What you saw | What the tuner changes |
+|--------|--------------|------------------------|
+| **1. OVERSHOOT** | Turned past the target angle | Raises kD. Also lowers kP if the overshoot is keeps happening |
+| **2. UNDERSHOOT** | Didn't turn far enough | Raises kP. Also lowers kD a little if it keeps happening |
+| **3. OSCILLATES** | Wobbled side to side | Lowers kP and raises kD |
+| **4. TOO SLOW** | Turn was slow or timed out | Raises kP and lowers kD |
+| **5. TOO AGGRO** | Turn was jerky or snapped | Lowers kP and raises kD |
+| **6. LOOKS GOOD!** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
+| **EXIT** | You want to stop | Puts back the values you started with |
+
+If you don't tap anything for 15 seconds, the tuner uses its own reading of the round. Press X to accept that reading right away.
+
+If no round is accepted after 10 rounds, the tuner finishes on the best values it tested.
+
+Angular tuning doesn't take kD below 15, or below the kD you started with if that was lower.
 
 ### Final values:
 When the test completes, you'll see:
@@ -132,7 +162,7 @@ FINAL: kP = X.XX   kD = X.XX
 Started: kP=X.XX kD=X.XX
 ```
 
-**📝 IMPORTANT: Write down the FINAL kP and kD values!**
+**📝 IMPORTANT: Write down the FINAL kP and kD values!** The brain forgets them when the program stops.
 
 Example:
 ```
@@ -144,6 +174,8 @@ kD = 14.50
 ### Expected ranges:
 - **kP**: 1.0 to 8.0 (typical: 3.0 to 5.0)
 - **kD**: 5.0 to 25.0 (typical: 12.0 to 18.0)
+
+These are only a guide, and your robot may need values outside them.
 
 ---
 
@@ -172,41 +204,33 @@ kD = 14.50
 
 #### 🚀 Starting the test:
 1. From the **Tuning Menu**, tap **"4. COMBINED VALIDATION"**
-2. A screen appears asking for PID values:
+2. A screen shows the PID values in use now. If you tuned since the program started, these are already your tuned values:
    ```
    === PID VALUES INPUT ===
-   Enter PID values from your tuning sessions
-   
-   Lateral: kP=4.50  kD=12.00  [EDIT]
-   Angular: kP=4.50  kD=16.00  [EDIT]
+   Lateral: kP=3.45  kD=10.20
+   Angular: kP=3.80  kD=14.50
+
+   [EDIT LATERAL]    [EDIT ANGULAR]
+   [CONFIRM VALUES]  [SKIP/USE CURRENT GAINS]
    ```
 
-#### 📝 Entering your PID values:
+#### 📝 Checking your PID values:
 
-**Option A: Enter your tuned values**
-1. Tap **[EDIT LATERAL]** button
-2. Adjust **Lateral kP** using +/- buttons
-   - Tap [INC] / [DEC] for ±0.5 steps
-   - Tap [+0.1] / [-0.1] for fine adjustments
-   - Tap [CONFIRM] when correct
-3. Adjust **Lateral kD** similarly
-4. Tap **[EDIT ANGULAR]** button
-5. Adjust **Angular kP** and **Angular kD** the same way
-6. Tap **[CONFIRM VALUES]** to start tests with your values
-
-**Option B: Use default values**
-- Tap **[SKIP/USE DEFAULTS]** to run with factory defaults
-- (Good for comparing tuned vs default performance)
+- **The values are right:** tap **[CONFIRM VALUES]**.
+- **You need to change them**, for example because the program was restarted: tap **[EDIT LATERAL]** or **[EDIT ANGULAR]**, set kP and then kD, then tap **[CONFIRM VALUES]**.
+  - [INC] and [DEC] change the value by 0.5. [+0.1] and [-0.1] change it by 0.1.
+- **You want to drop your edits:** tap **[SKIP/USE CURRENT GAINS]** (X). The tests run with the values that were in use before you opened this screen.
+- **You want to leave:** press B. No test runs and nothing changes.
 
 #### 🤖 During the test:
-1. The robot will run tests 1-7
+1. The robot runs tests 1-7, and tries a turn up to 3 more times if it ends more than 1.5° off
 2. Between tests, you'll see:
    - Current position error (in inches)
    - Angular error (in degrees)
    - Instructions for **repositioning** the robot
 3. Pick up the robot, place it at the NEW starting position, tap **[READY]**
 4. The screen shows required space and placement alignment
-5. Allow **1 minute** between tests for repositioning
+5. **⚠️ The next test starts by itself after 30 seconds**, so be clear of the robot by then
 
 #### ✅ What to look for:
 
@@ -250,7 +274,7 @@ Plus detailed insights:
 ### When tests are POOR ❌:
 - Position errors too high → Increase **Lateral kP**
 - Angle errors too high → Increase **Angular kP**
-- Test overshoots/oscillates → Decrease **kD**
+- Test overshoots/oscillates → Increase **kD**, or lower **kP**
 - Test undershoots/too slow → Increase **kP**
 
 **→ Go back to Step 2 or 3 and re-tune the problematic axis**
@@ -266,16 +290,16 @@ Plus detailed insights:
                ↓
 ┌─────────────────────────────┐
 │ STEP 2: Lateral Tuning      │ ← Tune kP/kD for straight movement
-│ Write down: kP = __, kD = __│     (6 rounds max, observe movement)
+│ Write down: kP = __, kD = __│     (10 rounds max, observe movement)
 └──────────────┬──────────────┘
                ↓
 ┌─────────────────────────────┐
 │ STEP 3: Angular Tuning      │ ← Tune kP/kD for rotation
-│ Write down: kP = __, kD = __│     (6 rounds max, observe rotation)
+│ Write down: kP = __, kD = __│     (10 rounds max, observe rotation)
 └──────────────┬──────────────┘
                ↓
 ┌─────────────────────────────┐
-│ STEP 4: Combined Validation │ ← Enter your tuned values
+│ STEP 4: Combined Validation │ ← Check your tuned values
 │ Input Lat/Ang kP & kD       │ ← Run 7 tests combining moves+turns
 │ Check results               │ ← Verify combined accuracy
 └─────────────────────────────┘
@@ -295,10 +319,10 @@ Plus detailed insights:
 - Watch for consistent heading measurements
 
 ### Lateral Tuning:
-- Use a **straight, clear path** (6 feet minimum)
+- Use a **straight, clear path** (80 inches minimum)
 - **Mark the target** line on the floor with tape
 - Observe: Does it overshoot? Oscillate? Stop short?
-- Each tap of +/- button adjusts by 0.5; fine-tune with ±0.1 buttons
+- On the input screen, INC and DEC change a value by 0.5; the ±0.1 buttons fine-tune it
 
 ### Angular Tuning:
 - Use a **clear, open area** (robot spins in place)
@@ -310,11 +334,11 @@ Plus detailed insights:
 - Use the input screen buttons: INC/DEC for big changes, +0.1/-0.1 for fine tuning
 - If position error is high, increase Lateral **kP**
 - If angle error is high, increase Angular **kP**
-- If tests oscillate, **decrease kD**
+- If tests oscillate, **increase kD** or lower kP
 - If results are consistent across all 7 tests, your PID is stable!
 
 ### General:
-- Keep **battery charged** (> 13V) for consistent results
+- Keep the **battery charged**. Combined validation warns you below 12.5 V
 - **Write down final values** after tuning - don't rely on memory
 - Save logs to SD card (they go to `/usd/` folder automatically)
 - Update `drive.cpp` with final PID values for autonomous code
@@ -328,9 +352,15 @@ All results are logged to the SD card in `/usd/` folder:
 | Filename | Contents |
 |----------|----------|
 | `imu_validation.csv` | IMU heading measurements |
-| `lateral_pid_tune.csv` | Lateral tuning rounds & adjustments |
-| `angular_pid_tune.csv` | Angular tuning rounds & adjustments |
+| `lateral_pid_tune_kp<kP>_kd<kD>.csv` | Lateral tuning rounds & adjustments. The name holds the kP and kD you started with, for example `lateral_pid_tune_kp5.5_kd22.0.csv` |
+| `angular_pid_tune_kp<kP>_kd<kD>.csv` | Angular tuning rounds & adjustments, named the same way |
+| `lateral_round<N>_test<N>_kp<kP>_kd<kD>.txt` | Path of each lateral drive, as x,y points |
+| `angular_round<N>_test<N>_kp<kP>_kd<kD>.txt` | Trace of each angular turn |
 | `combined_pid_val.csv` | Combined validation details (moves/turns/errors) |
+| `combined_test<N>.txt` | Path of each combined test, as x,y points |
+| `push_check.csv` | Push check results |
+
+A new run replaces an older file with the same name, except `push_check.csv`, which is added to. Copy the logs you want to keep.
 
 Use these CSV files to analyze performance trends and make informed adjustments.
 
@@ -340,7 +370,7 @@ Use these CSV files to analyze performance trends and make informed adjustments.
 
 ### "IMU Validation fails - heading errors too high"
 - **Cause**: IMU not calibrated or tilted on surface
-- **Fix**: Calibrate IMU on flat surface; place robot level; check for mechanical issues
+- **Fix**: Restart the program with the robot level and still so the IMU calibrates, then check the IMU mount. If only test 4 fails, tune the angular PID
 
 ### "Lateral tuning won't converge - still overshooting after 10 rounds"
 - **Cause**: Starting kP too high, or wheel slippage
@@ -364,14 +394,15 @@ Use these CSV files to analyze performance trends and make informed adjustments.
 
 Once combined validation passes:
 
-1. **Update your code** with final PID values:
+1. **Update your code** with the final PID values. Change the numbers where the controllers are created, which is `src/drive.cpp` in this project:
    ```cpp
-   // In drive.cpp or initialization:
-   lateral_controller.kP = X.XX;   // Your lateral kP
-   lateral_controller.kD = X.XX;   // Your lateral kD
-   angular_controller.kP = X.XX;   // Your angular kP
-   angular_controller.kD = X.XX;   // Your angular kD
+   lemlib::ControllerSettings lateral_controller(
+       5.5, // kP: put your lateral kP here
+       0,   // kI
+       22,  // kD: put your lateral kD here
+       // leave the rest as it is
    ```
+   Do the same for `angular_controller`, then build and upload. Setting `lateral_controller.kP = ...` somewhere else in your code does not work, because LemLib copies the values when the chassis is created.
 
 2. **Test autonomous routines** that use movement (moveToPoint, turnToHeading)
 

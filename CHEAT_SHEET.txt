@@ -7,24 +7,29 @@
 │ Step 1: IMU Validation                               │
 ├──────────────────────────────────────────────────────┤
 │ Menu → "1. IMU VALIDATION"                           │
-│ Place robot flat, pointing straight                  │
-│ ✓ Pass if: heading errors < 2°                       │
-│ ✗ Fail if: large errors or timeouts                  │
+│ Lay a straight tape line on a flat floor (test 5)    │
+│ HOLD or LIFT the robot for test 2 (full speed!)      │
+│ 5 tests. Pass if the heading is off by less than:    │
+│   1 still 0.5°  2 motors 1°  3 drive 2°              │
+│   4 turns 5°    5 three spins 12° (vs tape line)     │
+│ Test 4 fails? Tune angular (Step 3), then re-run it  │
 └──────────────────────────────────────────────────────┘
                          ↓
 ┌──────────────────────────────────────────────────────┐
 │ Step 2: Lateral (Straight-Line) PID Tuning           │
 ├──────────────────────────────────────────────────────┤
 │ Menu → "3. LATERAL PID TUNING"                       │
-│ Clear 6-foot straight path                           │
+│ Clear 80 inches straight ahead, mark start with tape │
 │                                                      │
 │ Observation Buttons:                                 │
-│ [1] OVERSHOOT   → decrease kP                        │
-│ [2] UNDERSHOOT  → increase kP                        │
-│ [3] OSCILLATES  → decrease kD                        │
-│ [4] TOO SLOW    → increase kP/kD                     │
-│ [5] TOO AGGRO   → decrease kP/kD                     │
-│ [6] LOOKS GOOD  → test complete ✓                    │
+│ [1] OVERSHOOT   → raise kD (lower kP if it persists) │
+│ [2] UNDERSHOOT  → raise kP                           │
+│ [3] OSCILLATES  → lower kP, raise kD                 │
+│ [4] TOO SLOW    → raise kP, lower kD                 │
+│ [5] TOO AGGRO   → lower kP, raise kD                 │
+│ [6] LOOKS GOOD  → done, keep these values ✓          │
+│ [EXIT]          → stop, put the old values back      │
+│ No tap for 15 s → the tuner decides by itself        │
 │                                                      │
 │ ☞ WRITE DOWN when you see "FINAL: kP = X.XX kD = X" │
 │   Lateral:  kP = ____    kD = ____                   │
@@ -37,73 +42,61 @@
 │ Clear 4×4 foot area (robot spins in place)           │
 │                                                      │
 │ Observation Buttons: (Same as Step 2)                │
-│ [1] OVERSHOOT   → decrease kP                        │
-│ [2] UNDERSHOOT  → increase kP                        │
-│ [3] OSCILLATES  → decrease kD                        │
-│ [4] TOO SLOW    → increase kP/kD                     │
-│ [5] TOO AGGRO   → decrease kP/kD                     │
-│ [6] LOOKS GOOD  → test complete ✓                    │
+│ [1] OVERSHOOT   → raise kD (lower kP if it persists) │
+│ [2] UNDERSHOOT  → raise kP                           │
+│ [3] OSCILLATES  → lower kP, raise kD                 │
+│ [4] TOO SLOW    → raise kP, lower kD                 │
+│ [5] TOO AGGRO   → lower kP, raise kD                 │
+│ [6] LOOKS GOOD  → done, keep these values ✓          │
+│ [EXIT]          → stop, put the old values back      │
+│ No tap for 15 s → the tuner decides by itself        │
 │                                                      │
 │ ☞ WRITE DOWN when you see "FINAL: kP = X.XX kD = X" │
 │   Angular:   kP = ____    kD = ____                  │
 └──────────────────────────────────────────────────────┘
                          ↓
 ┌──────────────────────────────────────────────────────┐
-│ Step 4: Combined Validation (NEW!)                   │
+│ Step 4: Combined Validation                          │
 ├──────────────────────────────────────────────────────┤
 │ Menu → "4. COMBINED VALIDATION"                      │
 │                                                      │
 │ SCREEN: "PID VALUES INPUT"                           │
-│ ┌─────────────────────────────────────────────────┐  │
-│ │ Enter PID values from your tuning sessions      │  │
-│ │                                                 │  │
-│ │ Lateral: kP=4.50  kD=12.00  [EDIT LATERAL]    │  │
-│ │ Angular: kP=4.50  kD=16.00  [EDIT ANGULAR]    │  │
-│ │                                                 │  │
-│ │ [CONFIRM VALUES] [SKIP/USE DEFAULTS]          │  │
-│ └─────────────────────────────────────────────────┘  │
+│ Shows the values in use now. If you just tuned,      │
+│ they are already your tuned values.                  │
 │                                                      │
-│ INPUT BUTTONS for each value:                        │
-│ [INC]   +0.5 step                                     │
-│ [DEC]   -0.5 step                                     │
-│ [+0.1]  fine adjust up                               │
-│ [-0.1]  fine adjust down                             │
-│ [CONFIRM] save this value & next                     │
+│ Right?   → tap [CONFIRM VALUES]                      │
+│ Wrong?   → [EDIT LATERAL] / [EDIT ANGULAR]           │
+│            INC/DEC = 0.5 steps, +0.1/-0.1 = fine     │
+│ Undo edits → [SKIP/USE CURRENT GAINS]                │
+│ Leave    → B (runs nothing)                          │
 │                                                      │
-│ ☞ Tap [EDIT LATERAL]                                 │
-│   Enter: Lateral kP = (from Step 2) [CONFIRM]        │
-│   Enter: Lateral kD = (from Step 2) [CONFIRM]        │
+│ ⚠ Each test starts by itself after 30 s!             │
 │                                                      │
-│ ☞ Tap [EDIT ANGULAR]                                 │
-│   Enter: Angular kP = (from Step 3) [CONFIRM]        │
-│   Enter: Angular kD = (from Step 3) [CONFIRM]        │
+│ Runs 7 tests with these values:                      │
+│  • 24" L-shapes (left & right)                       │
+│  • 24" squares (CW & CCW)                            │
+│  • 48" L-shapes (left & right)                       │
+│  • 120×48 rectangle                                  │
 │                                                      │
-│ ☞ Tap [CONFIRM VALUES]                               │
-│ Runs 7 tests with YOUR values:                        │
-│  • 24" L-shapes (left & right)                        │
-│  • 24" squares (CW & CCW)                             │
-│  • 48" L-shapes (left & right)                        │
-│  • 120×48 rectangle                                   │
-│                                                      │
-│ RESULTS CHECK:                                        │
+│ RESULTS CHECK:                                       │
 │ ✓ Good if:  pos err < 2",  angle err < 3°            │
 │ ✗ Poor if:  pos err > 4",  angle err > 6°            │
 │                                                      │
 │ If poor → Re-run Step 2 or 3 and re-tune             │
-│ If good → Use in your code! 🎉                        │
+│ If good → Put them in src/drive.cpp and upload       │
 └──────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Quick Value Ranges
+## Allowed Values in Step 4
 
-| Parameter | Min  | Max  | Typical |
-|-----------|------|------|---------|
-| Lateral kP| 0.5  | 10.0 | 2.5-4.5 |
-| Lateral kD| 2.0  | 25.0 | 8-12    |
-| Angular kP| 0.5  | 10.0 | 3-5     |
-| Angular kD| 2.0  | 30.0 | 12-18   |
+| Parameter | Min | Max |
+|-----------|-----|-----|
+| Lateral kP| 0.3 | 15  |
+| Lateral kD| 0   | 60  |
+| Angular kP| 0.5 | 20  |
+| Angular kD| 2   | 80  |
 
 ---
 
@@ -145,9 +138,11 @@ Pass? □ YES (use in code)  □ NO (re-tune Steps 2-3)
 
 | Problem | Solution |
 |---------|----------|
-| IMU validation fails | Calibrate IMU on flat surface |
+| IMU validation fails | Restart with the robot level and still; check the IMU mount |
+| Odom looks wrong | Menu → "7. PUSH CHECK" (see PUSH_CHECK.md) |
+| Need to stop a test | Tap SKIP, or X on the controller |
 | Lateral tuning won't converge | Check wheel traction; reduce starting kP |
-| Angular tuning oscillates | Increase kD value |
+| Tuning oscillates | Tap OSCILLATES (lowers kP, raises kD) |
 | Combined test: high pos error | Increase lateral kP |
 | Combined test: high angle error | Increase angular kP |
 | Right turns worse than left | Check for mechanical asymmetry |
@@ -157,13 +152,14 @@ Pass? □ YES (use in code)  □ NO (re-tune Steps 2-3)
 
 ## Final Checklist
 
+- [ ] Push check passes
 - [ ] Step 1: IMU validation passes
 - [ ] Step 2: Lateral tuning complete - wrote down **kP** and **kD**
 - [ ] Step 3: Angular tuning complete - wrote down **kP** and **kD**
-- [ ] Step 4: Combined test - entered your values
+- [ ] Step 4: Combined test - checked the values on the screen
 - [ ] Step 4: All 7 tests completed
 - [ ] Step 4: Results show: pos err < 2", angle err < 3°
-- [ ] Updated drive.cpp with final PID values
+- [ ] Updated the numbers in src/drive.cpp with final PID values
 - [ ] Saved CSV logs for reference
 
 ---

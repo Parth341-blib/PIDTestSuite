@@ -1,5 +1,7 @@
 # ✅ PID Test Suite Enhancement - Complete Implementation
 
+> These are notes on how the input screen was first added. For how the tuner works today, read [PID_TUNING_WORKFLOW.md](PID_TUNING_WORKFLOW.md).
+
 ## What You Asked For
 
 You wanted a 4-step workflow where:
@@ -27,8 +29,8 @@ inline bool inputDecimal(const char* label, double minVal, double maxVal,
 
 **Features:**
 - Large, clear display of current value in yellow
-- 4 adjustment buttons: [INC ±0.5] [DEC ±0.5] [+0.1] [-0.1]
-- [CONFIRM] to accept, [CANCEL] to skip
+- 4 adjustment buttons: [INC] (+0.5) [DEC] (-0.5) [+0.1] [-0.1]
+- [CONFIRM] to accept, [CANCEL] to keep the old value
 - Enforces min/max range (can't enter invalid values)
 - Clean button layout with proper touch detection
 - Updates controller with current value display
@@ -46,12 +48,12 @@ angular_controller.kP = 4.5;
 angular_controller.kD = 16.0;
 ```
 
-#### After: User-input values
-1. **PID VALUES INPUT Screen** - User enters all 4 parameters:
-   - Lateral kP (range: 0.5-10.0)
-   - Lateral kD (range: 2.0-25.0)
-   - Angular kP (range: 0.5-10.0)  
-   - Angular kD (range: 2.0-30.0)
+#### After: The values in use, which you can change
+1. **PID VALUES INPUT Screen** - Starts from the tuned values. Any of the 4 can be changed:
+   - Lateral kP (range: 0.3-15)
+   - Lateral kD (range: 0-60)
+   - Angular kP (range: 0.5-20)
+   - Angular kD (range: 2-80)
 
 2. **Dynamic Screen Updates** - Shows actual user values:
    - Initial instructions: displays entered values
@@ -70,7 +72,7 @@ angular_controller.kD = 16.0;
 
 ### 3. Comprehensive Documentation
 
-#### File: `PID_TUNING_WORKFLOW.md` (500+ lines)
+#### File: `PID_TUNING_WORKFLOW.md`
 Complete step-by-step guide covering:
 - **Step 1: IMU Validation** - What it does, how to run, pass criteria
 - **Step 2: Lateral Tuning** - Auto-tuning, observation buttons, value capture
@@ -83,7 +85,7 @@ Complete step-by-step guide covering:
 - Output files reference
 - Next steps (updating drive.cpp)
 
-#### File: `IMPLEMENTATION_SUMMARY.md` (300+ lines)
+#### File: `IMPLEMENTATION_SUMMARY.md`
 Technical overview including:
 - What was changed and why
 - Code examples before/after
@@ -92,16 +94,11 @@ Technical overview including:
 - Testing recommendations
 - All file modifications documented
 
-#### File: `QUICK_REFERENCE.md` (400+ lines)
-User-friendly reference with:
-- Visual ASCII diagrams of all screens
-- Complete input button reference
-- Step-by-step input procedure
-- Example value entry sequence
-- Tips for entering values
-- Expected value ranges
-- Troubleshooting guide
-- Post-input confirmation
+#### File: `QUICK_REFERENCE.md`
+Reference for the Step 4 input screen:
+- What each button does
+- How to change a value
+- Allowed value ranges
 
 #### File: `CHEAT_SHEET.txt` (One-page)
 Printable quick reference:
@@ -121,7 +118,7 @@ Printable quick reference:
 ├────────────────────────────────────────────────────────────┤
 │ Menu → "1. IMU VALIDATION"                                 │
 │ Location: Flat surface, robot pointing straight            │
-│ Verify: Heading errors < 2° for all turns                  │
+│ Verify: All 5 tests pass (test 5 needs a tape line)        │
 │ Result: ✓ PASS → Continue to Step 2                        │
 └────────────────────────────────────────────────────────────┘
                               ↓
@@ -131,12 +128,13 @@ Printable quick reference:
 │ Menu → "3. LATERAL PID TUNING"                             │
 │ Running: 8 straight-line movement tests per round          │
 │ Feedback: 7 observation buttons                            │
-│   1. OVERSHOOT → decreases kP                              │
-│   2. UNDERSHOOT → increases kP                             │
-│   3. OSCILLATES → decreases kD                             │
-│   4. TOO SLOW → increases kP/kD                            │
-│   5. TOO AGGRESSIVE → decreases kP/kD                      │
-│   6. LOOKS GOOD → accept & exit                            │
+│   1. OVERSHOOT → raises kD (lowers kP if large)            │
+│   2. UNDERSHOOT → raises kP                                │
+│   3. OSCILLATES → lowers kP, raises kD                     │
+│   4. TOO SLOW → raises kP, lowers kD                       │
+│   5. TOO AGGRESSIVE → lowers kP, raises kD                 │
+│   6. LOOKS GOOD → accept & finish                          │
+│   EXIT → stop and restore the old values                   │
 │ Rounds: Up to 10 (exits when "LOOKS GOOD" selected)        │
 │                                                             │
 │ RESULT SCREEN:                                              │
@@ -184,20 +182,14 @@ Printable quick reference:
 │ ╔──────────────────────────────────────┐                  │
 │ ║ === PID VALUES INPUT ===             │                  │
 │ ║                                      │                  │
-│ ║ Enter PID values from your           │                  │
-│ ║ tuning sessions                      │                  │
-│ ║                                      │                  │
-│ ║ Use LATERAL tuning results:          │                  │
-│ ║ Lateral: kP=4.50  kD=12.00           │                  │
-│ ║                                      │                  │
-│ ║ Use ANGULAR tuning results:          │                  │
-│ ║ Angular: kP=4.50  kD=16.00           │                  │
+│ ║ Lateral: kP=3.45  kD=10.20           │                  │
+│ ║ Angular: kP=3.80  kD=14.50           │                  │
 │ ║                                      │                  │
 │ ║ [EDIT LATERAL]  [EDIT ANGULAR]       │                  │
-│ ║ [CONFIRM]       [SKIP/DEFAULTS]      │                  │
+│ ║ [CONFIRM]       [SKIP/USE CURRENT]   │                  │
 │ └──────────────────────────────────────┘                  │
 │                                                             │
-│ User Action: Input your Step 2 & 3 values                 │
+│ User Action: Check the values. If they are wrong:         │
 │   1. Tap [EDIT LATERAL]                                    │
 │      • Adjust Lateral kP = 3.45 [CONFIRM]                 │
 │      • Adjust Lateral kD = 10.20 [CONFIRM]                │
@@ -254,14 +246,14 @@ When you tap [EDIT LATERAL] or [EDIT ANGULAR], you see:
 ╔═════════════════════════════════════════╗
 ║        Enter Lateral kP                 ║
 ║                                         ║
-║              4.50                       ║
+║              3.45                       ║
 ║         (Yellow large text)             ║
 ║                                         ║
-║  Range: 0.50 to 10.00 | Step: 0.5      ║
+║  Range: 0.30 to 15.00                   ║
 ║                                         ║
 ║  ┌────────┬────────┬────────┬────────┐  ║
 ║  │  INC   │  DEC   │ +0.1   │ -0.1   │  ║
-║  │ (±0.5) │ (±0.5) │        │        │  ║
+║  │ (+0.5) │ (-0.5) │        │        │  ║
 ║  └────────┴────────┴────────┴────────┘  ║
 ║                                         ║
 ║                                         ║
@@ -277,7 +269,7 @@ Button Functions:
 [+0.1]    +0.1 fine (4.50 → 4.60 → 4.70)
 [-0.1]    -0.1 fine (4.50 → 4.40 → 4.30)
 [CONFIRM] Accept & go to next value
-[CANCEL]  Skip & use default
+[CANCEL]  Keep the old value
 ```
 
 ---
@@ -296,9 +288,9 @@ Button Functions:
    - Total: ~150 lines changed
 
 ### Created:
-1. **PID_TUNING_WORKFLOW.md** - 500+ line comprehensive guide
-2. **IMPLEMENTATION_SUMMARY.md** - 300+ line technical overview
-3. **QUICK_REFERENCE.md** - 400+ line user reference
+1. **PID_TUNING_WORKFLOW.md** - Full guide
+2. **IMPLEMENTATION_SUMMARY.md** - Technical overview
+3. **QUICK_REFERENCE.md** - Step 4 input screen
 4. **CHEAT_SHEET.txt** - One-page printable reference
 
 ---
@@ -307,7 +299,7 @@ Button Functions:
 
 ### For Users:
 - ✅ Clear step-by-step workflow (4 distinct phases)
-- ✅ Never uses hardcoded values (always asks for input!)
+- ✅ Never uses hardcoded values (starts from the tuned ones)
 - ✅ Easy-to-use touchscreen input interface
 - ✅ Large, readable value displays
 - ✅ Range checking (prevents invalid entries)
@@ -321,8 +313,7 @@ Button Functions:
 - ✅ Complete audit trail of tuning session
 
 ### For Documentation:
-- ✅ Comprehensive workflow guide (PROs/cons, tips, tricks)
-- ✅ Visual ASCII diagrams of all screens
+- ✅ Comprehensive workflow guide
 - ✅ Quick reference for fast lookups
 - ✅ Printable one-page cheat sheet
 - ✅ Troubleshooting guide with solutions
@@ -338,7 +329,7 @@ Button Functions:
    - Run IMU validation
    - Run Lateral tuning, write down values
    - Run Angular tuning, write down values
-   - Run Combined validation, enter those values
+   - Run Combined validation, check it shows those values
 4. **Verify CSV logs** show actual values used
 5. **Review documentation** in project root
 
@@ -347,13 +338,13 @@ Button Functions:
 ## Questions Answered ✅
 
 **Q: Will combined test ask for PID input?**
-A: YES! Before starting, you'll see the "PID VALUES INPUT" screen.
+A: It shows the "PID VALUES INPUT" screen with the values in use. Confirm them or change them.
 
 **Q: Can users enter their own values?**
 A: YES! Complete numeric input interface with ±0.5 and ±0.1 buttons.
 
 **Q: Will it use hardcoded values?**
-A: NO! It ONLY uses user-input values (or defaults if skipped).
+A: No. It uses the values on the screen, or the ones that were already in use if you skip.
 
 **Q: Can I see which values were used?**
 A: YES! Displayed throughout test and logged in CSV files.
@@ -370,7 +361,7 @@ Your 4-step desired workflow is now **fully implemented**:
 1. ✅ **Step 1:** IMU Validation (confirm hardware working)
 2. ✅ **Step 2:** Lateral Tuning (auto-tune kP/kD, user writes down)
 3. ✅ **Step 3:** Angular Tuning (auto-tune kP/kD, user writes down)
-4. ✅ **Step 4:** Combined Validation (user INPUTS those values, runs with them)
+4. ✅ **Step 4:** Combined Validation (starts from those values, user can change them)
 
 No more hardcoded values. Every test uses what you tuned! 🎉
 

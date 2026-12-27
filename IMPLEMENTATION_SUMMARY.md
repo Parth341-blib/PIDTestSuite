@@ -1,5 +1,7 @@
 # PID Test Suite - Workflow Implementation Summary
 
+> These are notes on how the input screen was first added. For how the tuner works today, read [PID_TUNING_WORKFLOW.md](PID_TUNING_WORKFLOW.md).
+
 ## What Was Changed
 
 ### 1. New Input Function (brain_ui.h)
@@ -12,17 +14,17 @@ bool inputDecimal(const char* label, double minVal, double maxVal, double& outVa
 
 **Features:**
 - Large on-screen display of current value
-- 4 input buttons: [INC ±0.5] [DEC ±0.5] [+0.1] [-0.1]
-- [CONFIRM] to save, [CANCEL] to skip
-- Shows value range and current step size
+- 4 input buttons: [INC] (+0.5) [DEC] (-0.5) [+0.1] [-0.1]
+- [CONFIRM] to save, [CANCEL] to keep the old value
+- Shows the allowed range
 - Updates controller display with current value
 
 **Example usage:**
 ```
 =========================================
 Enter Lateral kP
-     4.50
-Range: 0.50 to 10.00 | Step: 0.5
+     3.45
+Range: 0.30 to 15.00
 [INC]     [DEC]     [+0.1]   [-0.1]
 
 
@@ -42,39 +44,32 @@ angular_controller.kP = 4.5;
 angular_controller.kD = 16.0;
 ```
 
-**After:** Interactive input screen + user-provided values
+**After:** Interactive input screen that starts from the values in use, so tuned gains carry over
 
 #### New PID Input Screen:
 ```
 =========================================
 === PID VALUES INPUT ===
 
-Enter PID values from your tuning sessions
-Use LATERAL tuning results:
-      Lateral: kP=4.50  kD=12.00
-
-Use ANGULAR tuning results:
-      Angular: kP=4.50  kD=16.00
-
-Tap to edit Lateral kP/kD
-then Angular kP/kD
-Confirm all 4 values below
+Lateral: kP=3.45  kD=10.20
+Angular: kP=3.80  kD=14.50
 
 [EDIT LATERAL]    [EDIT ANGULAR]
-[CONFIRM VALUES]  [SKIP/USE DEFAULTS]
+[CONFIRM VALUES]  [SKIP/USE CURRENT GAINS]
 =========================================
 ```
 
 #### Features:
 1. **Display current values** clearly showing lateral and angular PID
 2. **[EDIT LATERAL]** button → allows user to input:
-   - Lateral kP (range 0.5 to 10.0)
-   - Lateral kD (range 2.0 to 25.0)
+   - Lateral kP (range 0.3 to 15)
+   - Lateral kD (range 0 to 60)
 3. **[EDIT ANGULAR]** button → allows user to input:
-   - Angular kP (range 0.5 to 10.0)
-   - Angular kD (range 2.0 to 30.0)
+   - Angular kP (range 0.5 to 20)
+   - Angular kD (range 2 to 80)
 4. **[CONFIRM VALUES]** → starts test with entered values
-5. **[SKIP/USE DEFAULTS]** → runs with default values (good for comparison)
+5. **[SKIP/USE CURRENT GAINS]** → drops any edits and runs with the values that were in use before
+6. **B** on the controller → goes back without running anything
 
 #### Updated Test Display:
 Throughout the test run, the brain shows the actual values being used:
@@ -121,19 +116,19 @@ A complete 12-section markdown document explaining:
 - Purpose: tune kP/kD for straight-line movement
 - 7-button observation UI (Overshoot/Undershoot/Oscillate/etc.)
 - How auto-adjustment works
-- Expected value ranges (kP: 1.0-8.0, kD: 3.0-20.0)
+- Expected value ranges
 - **How to capture final values** with clear example
 
 #### Section 3: Step 3 - Angular PID Tuning
 - Purpose: tune kP/kD for rotation
 - Same 7-button observation UI
 - How rotation behavior maps to adjustments
-- Expected value ranges (kP: 1.0-8.0, kD: 5.0-25.0)
+- Expected value ranges
 - **How to capture final values** with clear example
 
 #### Section 4: Step 4 - Combined Validation
 - What the 7 tests are (L-shapes, squares, rectangle)
-- **New: How to enter your tuned values**
+- **How to check or change your tuned values**
 - Input screen walkthrough with specific button locations
 - How to use [INC]/[DEC]/[±0.1] buttons
 - What to look for in final results
@@ -155,7 +150,7 @@ A complete 12-section markdown document explaining:
 ```
 STEP 1: IMU Validation
 ├─ Run: Tuning Menu → "1. IMU VALIDATION"
-├─ Verify: IMU measurements are accurate (< 2° error)
+├─ Verify: All 5 tests pass (test 4 needs a tuned angular PID)
 └─ Proceed: If pass, continue to Step 2
 
 STEP 2: Lateral PID Tuning
@@ -178,11 +173,10 @@ STEP 3: Angular PID Tuning
 STEP 4: Combined Validation (YOUR NEW WORKFLOW!)
 ├─ Run: Tuning Menu → "4. COMBINED VALIDATION"
 ├─ NEW SCREEN: "PID VALUES INPUT"
-│  ├─ Shows current lateral values
-│  ├─ Shows current angular values
-│  ├─ [EDIT LATERAL] - input your Step 2 values
-│  └─ [EDIT ANGULAR] - input your Step 3 values
-├─ Enter: Use the numeric input buttons:
+│  ├─ Shows the lateral and angular values in use (your tuned ones)
+│  ├─ [EDIT LATERAL] - change them if they are wrong
+│  └─ [EDIT ANGULAR] - change them if they are wrong
+├─ To change a value: Use the numeric input buttons:
 │  ├─ [INC] for +0.5 steps
 │  ├─ [DEC] for -0.5 steps
 │  ├─ [+0.1] for fine-tuning
@@ -210,9 +204,9 @@ STEP 4: Combined Validation (YOUR NEW WORKFLOW!)
 
 ### ✅ User-Centric Design
 - Clear visual feedback at every step
-- Combined test now asks for input instead of using hardcoded values
+- Combined test starts from the tuned values instead of hardcoded ones
 - Per-value editing (change only what you want to adjust)
-- Can compare tuned values vs defaults
+- B leaves without changing anything
 
 ### ✅ Input Flexibility
 - Large ±0.5 steps for quick adjustments
@@ -272,7 +266,7 @@ STEP 4: Combined Validation (YOUR NEW WORKFLOW!)
 ### Running Combined Validation:
 1. Select "4. COMBINED VALIDATION" from menu
 2. Wait for "PID VALUES INPUT" screen
-3. Tap [EDIT LATERAL]
+3. If the values shown are already your tuned ones, tap [CONFIRM VALUES]. If not, tap [EDIT LATERAL]
    - Screen shows "Enter Lateral kP"
    - Use [INC]/[DEC] or [±0.1] to set your value
    - Tap [CONFIRM]
@@ -293,7 +287,7 @@ Users can now perform the exact workflow they requested:
 ✅ **Step 1:** IMU Validation (confirms IMU works)  
 ✅ **Step 2:** Lateral Tuning (auto-tune, capture values)  
 ✅ **Step 3:** Angular Tuning (auto-tune, capture values)  
-✅ **Step 4:** Combined Test accepts user-input PID values  
+✅ **Step 4:** Combined Test starts from the tuned values and lets you change them  
 
 **Result:** Combined test validates that the tuned values work together in complex movement patterns, not hardcoded defaults.
 
@@ -337,4 +331,4 @@ The implementation ensures users can:
 - ✅ Easily re-test if needed with different values
 - ✅ Follow a comprehensive step-by-step guide
 
-No more hardcoded values. Every Combined test now runs with user-input PID parameters! 🚀
+No more hardcoded values. Every Combined test runs with the values in use, or the ones you enter. 🚀
