@@ -69,3 +69,7 @@ This repository is a full PROS project for one robot. The suite itself is the he
 - `pros make package` builds the zip for other teams.
 - `g++ -std=c++17 -Iinclude tests/odom_health_test.cpp -o odom_health_test && ./odom_health_test` tests the push check logic on a computer.
 - To release, raise `SUITE_VERSION` in the makefile, commit, then push a matching tag such as `v0.1.0`. GitHub Actions builds the zip and adds it to Releases.
+
+## License
+
+The suite is under the [MIT license](LICENSE). The PROS, LemLib, okapilib and fmt files in this repository belong to their own projects and keep their own licenses.

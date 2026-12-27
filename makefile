@@ -59,4 +59,4 @@ SUITE_VERSION:=0.1.0
 
 .PHONY: package
 package:
-	pros c create-template . $(SUITE_NAME) $(SUITE_VERSION) --system "include/pidtestsuite/*.h" --target v5 --kernels "^4.1.0"
+	pros c create-template . $(SUITE_NAME) $(SUITE_VERSION) --system "include/pidtestsuite/*.h" --system "include/pidtestsuite/LICENSE" --target v5 --kernels "^4.1.0"
