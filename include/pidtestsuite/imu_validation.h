@@ -39,8 +39,9 @@ inline void validateIMU() {
     // Common buttons (uses UIButton from brain_ui.h)
     UIButton btnReady   = {170, 200, 310, 235, 0x44CC44, "READY", ""};
     UIButton btnRerun   = { 20, 200, 160, 235, 0xFF8800, "RE-RUN", ""};
-    UIButton btnNext    = {320, 200, 460, 235, 0x4488FF, "NEXT", ""};
-    UIButton btnSkip    = {170, 200, 310, 235, 0x888888, "SKIP", ""};
+    // Left to right in the same order the controller's LEFT and RIGHT step through them
+    UIButton btnNext    = {170, 200, 310, 235, 0x4488FF, "NEXT", ""};
+    UIButton btnSkip    = {320, 200, 460, 235, 0x888888, "SKIP", ""};
 
     // Draw a horizontal progress bar at y position
     auto drawProgressBar = [](int x, int y, int w, int h, int pct, uint32_t fg, uint32_t bg) {
@@ -68,16 +69,16 @@ inline void validateIMU() {
             if (screenDirty) {
                 pros::screen::erase();
                 pros::screen::set_pen(pass ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-                pros::screen::print(TEXT_MEDIUM, 5, 5, "Test %d: %s — %s",
+                uiPrint(TEXT_MEDIUM, 5, 5, "Test %d: %s - %s",
                                     testIdx + 1, testNames[testIdx], pass ? "PASS" : "FAIL");
                 pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 30, "%s", headline);
-                pros::screen::print(TEXT_SMALL, 5, 50, "%s", line1);
-                if (line2[0]) pros::screen::print(TEXT_SMALL, 5, 68, "%s", line2);
+                uiPrint(TEXT_SMALL, 5, 30, "%s", headline);
+                uiPrint(TEXT_SMALL, 5, 50, "%s", line1);
+                if (line2[0]) uiPrint(TEXT_SMALL, 5, 68, "%s", line2);
 
                 // Show run count
                 pros::screen::set_pen(0xAAAAAA);
-                pros::screen::print(TEXT_SMALL, 5, 90, "  (Run #%d for this test)", testRunCount[testIdx]);
+                uiPrint(TEXT_SMALL, 5, 90, "  (Run #%d for this test)", testRunCount[testIdx]);
 
                 // Explain what the result means
                 pros::screen::set_pen(0xFFFF00);
@@ -89,9 +90,9 @@ inline void validateIMU() {
                         "TIP: Turns end off target. Tune the angular PID, then re-run.",
                         "TIP: IMU disagrees with the tape line. Line up again and re-run, then check mount."
                     };
-                    pros::screen::print(TEXT_SMALL, 5, 112, "%s", hints[testIdx]);
+                    uiPrintWrapped(5, 110, hints[testIdx]);
                 } else {
-                    pros::screen::print(TEXT_SMALL, 5, 112, "Good result! IMU performing well on this metric.");
+                    uiPrint(TEXT_SMALL, 5, 110, "Good result! IMU performing well on this metric.");
                 }
 
                 // Draw buttons
@@ -99,26 +100,22 @@ inline void validateIMU() {
                 drawButton(btnNext);
                 if (showSkip) drawButton(btnSkip);
                 
-                // Highlight selected button with thick white border
+                // Highlight selected button with a white border
                 UIButton* selectedBtnPtr = nullptr;
                 if (selectedBtn == 0) selectedBtnPtr = &btnRerun;
                 else if (selectedBtn == 1) selectedBtnPtr = &btnNext;
                 else if (selectedBtn == 2) selectedBtnPtr = &btnSkip;
                 
                 if (selectedBtnPtr) {
-                    pros::screen::set_pen(0xFFFFFF);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(selectedBtnPtr->x0 - 5 + i, selectedBtnPtr->y0 - 5 + i,
-                                               selectedBtnPtr->x1 + 5 - i, selectedBtnPtr->y1 + 5 - i);
-                    }
+                    drawButtonHighlight(*selectedBtnPtr);
                 }
 
                 // Help text
                 pros::screen::set_pen(0x888888);
                 if (showSkip) {
-                    pros::screen::print(TEXT_SMALL, 5, 140, "L/R=Navigate | A=Select | B=Re-run");
+                    uiPrint(TEXT_SMALL, 5, 150, "L/R=Navigate | A=Select | B=Re-run");
                 } else {
-                    pros::screen::print(TEXT_SMALL, 5, 140, "L/R=Navigate | A=Select | B=Re-run");
+                    uiPrint(TEXT_SMALL, 5, 150, "L/R=Navigate | A=Select | B=Re-run");
                 }
 
                 screenDirty = false;
@@ -218,6 +215,7 @@ inline void validateIMU() {
     
     bool readySelected = false;
     int countdownSec = 60;
+    int shownSec = -1;
     uint32_t countdownStartTime = pros::millis();
     bool screenDirty = true;
     
@@ -228,37 +226,31 @@ inline void validateIMU() {
         if (screenDirty) {
             pros::screen::erase();
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_MEDIUM, 5, 5, "=== IMU VALIDATION SUITE ===");
-            pros::screen::print(TEXT_SMALL, 5, 28, "5 automated tests with operator interaction");
-            pros::screen::print(TEXT_SMALL, 5, 48, "OVERVIEW:");
+            uiPrint(TEXT_MEDIUM, 5, 5, "=== IMU VALIDATION SUITE ===");
+            uiPrint(TEXT_SMALL, 5, 28, "5 automated tests with operator interaction");
+            uiPrint(TEXT_SMALL, 5, 48, "OVERVIEW:");
             pros::screen::set_pen(0x44CC44);
-            pros::screen::print(TEXT_SMALL, 5, 65, "  T1: Static Drift     — robot still for 10s");
-            pros::screen::print(TEXT_SMALL, 5, 80, "  T2: Motor Vibration   — motors at 100%%, 5s");
-            pros::screen::print(TEXT_SMALL, 5, 95, "  T3: Drive Vibration   — drive 48\" straight");
-            pros::screen::print(TEXT_SMALL, 5, 110, "  T4: Rotation Track    — IMU heading accuracy");
-            pros::screen::print(TEXT_SMALL, 5, 125, "  T5: Drift Check       — cumulative error");
+            uiPrint(TEXT_SMALL, 5, 65, "  T1: Static Drift    - robot still for 10s");
+            uiPrint(TEXT_SMALL, 5, 80, "  T2: Motor Vibration - motors at 100%%, 5s");
+            uiPrint(TEXT_SMALL, 5, 95, "  T3: Drive Vibration - drive 48\" straight");
+            uiPrint(TEXT_SMALL, 5, 110, "  T4: Rotation Track  - IMU heading accuracy");
+            uiPrint(TEXT_SMALL, 5, 125, "  T5: Drift Check     - cumulative error");
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 145, "After each test you can RE-RUN or continue.");
+            uiPrint(TEXT_SMALL, 5, 145, "After each test you can RE-RUN or continue.");
             
             // Draw READY button
             drawButton(btnReadyWelcome);
             
-            // Highlight READY button with thick white border
-            pros::screen::set_pen(0xFFFFFF);
-            for (int i = 0; i < 5; i++) {
-                pros::screen::draw_rect(btnReadyWelcome.x0 - 5 + i, btnReadyWelcome.y0 - 5 + i,
-                                       btnReadyWelcome.x1 + 5 - i, btnReadyWelcome.y1 + 5 - i);
-            }
-            
-            // Help text with countdown
-            pros::screen::set_pen(0x888888);
-            if (countdownSec > 0) {
-                pros::screen::print(TEXT_SMALL, 5, 160, "Auto-start in %d s | A=Ready Now | B=Cancel", countdownSec);
-            } else {
-                pros::screen::print(TEXT_SMALL, 5, 160, "A=Ready | B=Cancel");
-            }
-            
+            // Highlight READY button with a white border
+            drawButtonHighlight(btnReadyWelcome);
+
             screenDirty = false;
+            shownSec = -1;
+        }
+        if (countdownSec != shownSec) {
+            pros::screen::set_pen(0x888888);
+            uiPrint(TEXT_SMALL, 5, 160, "Auto-start in %d s | A=Ready Now | B=Cancel ", countdownSec);
+            shownSec = countdownSec;
         }
         
         controller.print(0, 0, "IMU Validation");
@@ -271,11 +263,11 @@ inline void validateIMU() {
         // Handle IMU calibration (check once)
         if (imu.is_calibrating()) {
             pros::screen::set_pen(0xFF8800);
-            pros::screen::print(TEXT_SMALL, 5, 178, "  IMU calibrating... please wait");
+            uiPrint(TEXT_SMALL, 5, 178, "  IMU calibrating... please wait");
             controller.print(1, 0, "IMU calibrating...");
             while (imu.is_calibrating()) pros::delay(50);
             pros::screen::set_pen(0x44CC44);
-            pros::screen::print(TEXT_SMALL, 5, 178, "  IMU calibrated!                ");
+            uiPrint(TEXT_SMALL, 5, 178, "  IMU calibrated!                ");
             screenDirty = true;
         }
 
@@ -325,12 +317,12 @@ inline void validateIMU() {
 
         pros::screen::erase();
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 5, "Test 1: STATIC DRIFT (10s)");
+        uiPrint(TEXT_MEDIUM, 5, 5, "Test 1: STATIC DRIFT (10s)");
         pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 28, "DO NOT TOUCH THE ROBOT!");
+        uiPrint(TEXT_SMALL, 5, 28, "DO NOT TOUCH THE ROBOT!");
         pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 46, "Measures heading drift while stationary.");
-        pros::screen::print(TEXT_SMALL, 5, 61, "Healthy IMU drifts < 0.5 deg over 10s.");
+        uiPrint(TEXT_SMALL, 5, 46, "Measures heading drift while stationary.");
+        uiPrint(TEXT_SMALL, 5, 61, "Healthy IMU drifts < 0.5 deg over 10s.");
         controller.print(0, 0, "T1: DON'T TOUCH!");
         controller.print(1, 0, "Running 10s...");
 
@@ -353,7 +345,7 @@ inline void validateIMU() {
                 int pct = (i + 1);
                 drawProgressBar(5, 82, 470, 10, pct, 0x44CC44, 0x333333);
                 pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 98,
+                uiPrint(TEXT_SMALL, 5, 98,
                     "  %.1fs  Heading: %.3f  Drift: %.3f  MaxDev: %.3f     ",
                     (i + 1) * 0.1, h, diff, maxDeviation);
             }
@@ -383,25 +375,25 @@ inline void validateIMU() {
     // ─── PREP FOR TEST 2 ────────────────────────────────────────────
     pros::screen::erase();
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_MEDIUM, 5, 5, "=== PREPARE FOR TEST 2 ===");
+    uiPrint(TEXT_MEDIUM, 5, 5, "=== PREPARE FOR TEST 2 ===");
     pros::screen::set_pen(0xFF8800);
-    pros::screen::print(TEXT_MEDIUM, 5, 28, "NEXT: Drive Vibration Test (48\")");
+    uiPrint(TEXT_MEDIUM, 5, 28, "NEXT: Motor Vibration (HOLD ROBOT!)");
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_SMALL, 5, 52, "WHAT HAPPENS:");
-    pros::screen::print(TEXT_SMALL, 5, 67, "  All 6 drive motors spin at FULL SPEED for 5s");
-    pros::screen::print(TEXT_SMALL, 5, 82, "  Tests if motor EMI / vibration corrupts heading");
-    pros::screen::print(TEXT_SMALL, 5, 100, "YOU MUST:");
+    uiPrint(TEXT_SMALL, 5, 52, "WHAT HAPPENS:");
+    uiPrint(TEXT_SMALL, 5, 67, "  All 6 drive motors spin at FULL SPEED for 5s");
+    uiPrint(TEXT_SMALL, 5, 82, "  Tests if motor EMI / vibration corrupts heading");
+    uiPrint(TEXT_SMALL, 5, 100, "YOU MUST:");
     pros::screen::set_pen(0xFF4444);
-    pros::screen::print(TEXT_SMALL, 5, 115, "  >> HOLD the robot firmly  -OR-");
-    pros::screen::print(TEXT_SMALL, 5, 130, "  >> LIFT it so wheels spin freely");
+    uiPrint(TEXT_SMALL, 5, 115, "  >> HOLD the robot firmly  -OR-");
+    uiPrint(TEXT_SMALL, 5, 130, "  >> LIFT it so wheels spin freely");
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_SMALL, 5, 148, "  Keep holding until motors stop!");
+    uiPrint(TEXT_SMALL, 5, 148, "  Keep holding until motors stop!");
     controller.print(0, 0, "HOLD ROBOT!");
     // Full-power test: never start on a timer. Someone must confirm they have the robot.
     drainTouch();
     drawButton(btnReadyWelcome);
     pros::screen::set_pen(0xFFFF00);
-    pros::screen::print(TEXT_SMALL, 5, 175, "  Will NOT start until you tap READY or press A");
+    uiPrint(TEXT_SMALL, 5, 175, "  Will NOT start until you tap READY or press A");
     controller.print(1, 0, "HOLD! A=Start");
     while (!buttonHit(btnReadyWelcome) && !controller.get_digital_new_press(DIGITAL_A)) {
         pros::delay(50);
@@ -420,12 +412,12 @@ inline void validateIMU() {
 
         pros::screen::erase();
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 5, "Test 2: MOTOR VIBRATION (5s)");
+        uiPrint(TEXT_MEDIUM, 5, 5, "Test 2: MOTOR VIBRATION (5s)");
         pros::screen::set_pen(0xFF4444);
-        pros::screen::print(TEXT_SMALL, 5, 28, "HOLD ROBOT! Motors at full speed!");
+        uiPrint(TEXT_SMALL, 5, 28, "HOLD ROBOT! Motors at full speed!");
         pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 46, "Measures heading drift from motor EMI/vibration.");
-        pros::screen::print(TEXT_SMALL, 5, 61, "Healthy IMU drifts < 1.0 deg under motor load.");
+        uiPrint(TEXT_SMALL, 5, 46, "Measures heading drift from motor EMI/vibration.");
+        uiPrint(TEXT_SMALL, 5, 61, "Healthy IMU drifts < 1.0 deg under motor load.");
         controller.print(0, 0, "T2: MOTORS ON!");
         controller.print(1, 0, "HOLD FIRMLY!");
 
@@ -450,7 +442,7 @@ inline void validateIMU() {
                 int pct = (i + 1) * 2;
                 drawProgressBar(5, 82, 470, 10, pct, 0xFF8800, 0x333333);
                 pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 98,
+                uiPrint(TEXT_SMALL, 5, 98,
                     "  %.1fs  Heading: %.3f  Drift: %.3f  MaxDev: %.3f     ",
                     (i + 1) * 0.1, h, diff, maxDeviation);
             }
@@ -484,18 +476,18 @@ inline void validateIMU() {
     // ─── PREP FOR TEST 3 ────────────────────────────────────────────
     pros::screen::erase();
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_MEDIUM, 5, 5, "=== PREPARE FOR TEST 3 ===");
+    uiPrint(TEXT_MEDIUM, 5, 5, "=== PREPARE FOR TEST 3 ===");
     pros::screen::set_pen(0x44CCFF);
-    pros::screen::print(TEXT_MEDIUM, 5, 28, "NEXT: Drive Vibration Test (48\")");
+    uiPrint(TEXT_MEDIUM, 5, 28, "NEXT: Drive Vibration Test (48\")");
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_SMALL, 5, 52, "WHAT HAPPENS:");
-    pros::screen::print(TEXT_SMALL, 5, 67, "  Robot drives FORWARD 48 inches in a straight line");
-    pros::screen::print(TEXT_SMALL, 5, 82, "  Checks if real driving vibration corrupts heading");
-    pros::screen::print(TEXT_SMALL, 5, 100, "YOU MUST:");
+    uiPrint(TEXT_SMALL, 5, 52, "WHAT HAPPENS:");
+    uiPrint(TEXT_SMALL, 5, 67, "  Robot drives FORWARD 48 inches in a straight line");
+    uiPrint(TEXT_SMALL, 5, 82, "  Checks if real driving vibration corrupts heading");
+    uiPrint(TEXT_SMALL, 5, 100, "YOU MUST:");
     pros::screen::set_pen(0x44CC44);
-    pros::screen::print(TEXT_SMALL, 5, 115, "  >> Place robot on FLAT ground");
-    pros::screen::print(TEXT_SMALL, 5, 130, "  >> CLEAR 6+ feet straight ahead");
-    pros::screen::print(TEXT_SMALL, 5, 145, "  >> Step back — do NOT touch during drive");
+    uiPrint(TEXT_SMALL, 5, 115, "  >> Place robot on FLAT ground");
+    uiPrint(TEXT_SMALL, 5, 130, "  >> CLEAR 6+ feet straight ahead");
+    uiPrint(TEXT_SMALL, 5, 145, "  >> Step back - do NOT touch during drive");
     controller.print(0, 0, "Clear 6ft ahead");
     waitReadyOrCountdown(60, "CLEAR! T3");
 
@@ -510,13 +502,13 @@ inline void validateIMU() {
 
         pros::screen::erase();
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 5, "Test 3: DRIVE VIBRATION (48\")");
+        uiPrint(TEXT_MEDIUM, 5, 5, "Test 3: DRIVE VIBRATION (48\")");
         pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 28, "STAND CLEAR — Robot driving forward!");
+        uiPrint(TEXT_SMALL, 5, 28, "STAND CLEAR - Robot driving forward!");
         pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 46, "Measures heading drift during real driving.");
-        pros::screen::print(TEXT_SMALL, 5, 61, "Heading should stay near 0 deg over 48 inches.");
-        controller.print(0, 0, "T3: Driving 60\"");
+        uiPrint(TEXT_SMALL, 5, 46, "Measures heading drift during real driving.");
+        uiPrint(TEXT_SMALL, 5, 61, "Heading should stay near 0 deg over 48 inches.");
+        controller.print(0, 0, "T3: Driving 48\"");
         controller.print(1, 0, "STAND CLEAR!");
 
         // Reset heading and pose
@@ -550,7 +542,7 @@ inline void validateIMU() {
                 int pct = std::min(100, (int)(distTraveled * 100.0 / 48.0));
                 drawProgressBar(5, 82, 470, 10, pct, 0x44CCFF, 0x333333);
                 pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 98,
+                uiPrint(TEXT_SMALL, 5, 98,
                     "  Dist: %.1f\"  Heading: %.3f  Drift: %.3f  MaxDev: %.3f     ",
                     distTraveled, h, diff, maxDeviation);
             }
@@ -592,7 +584,7 @@ inline void validateIMU() {
         if (rerun) {
             pros::screen::erase();
             pros::screen::set_pen(0xFF8800);
-            pros::screen::print(TEXT_MEDIUM, 5, 100, "Returning to start position...");
+            uiPrint(TEXT_MEDIUM, 5, 100, "Returning to start position...");
             controller.print(0, 0, "Returning...");
             chassis.moveToPoint(0, 0, 8000, {.forwards = false}, false);
             pros::delay(500);
@@ -602,18 +594,18 @@ inline void validateIMU() {
     // ─── PREP FOR TEST 4 ────────────────────────────────────────────
     pros::screen::erase();
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_MEDIUM, 5, 5, "=== PREPARE FOR TEST 4 ===");
+    uiPrint(TEXT_MEDIUM, 5, 5, "=== PREPARE FOR TEST 4 ===");
     pros::screen::set_pen(0x4488FF);
-    pros::screen::print(TEXT_MEDIUM, 5, 28, "NEXT: 360 Rotation Accuracy");
+    uiPrint(TEXT_MEDIUM, 5, 28, "NEXT: Turn Accuracy (360)");
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_SMALL, 5, 52, "WHAT HAPPENS:");
-    pros::screen::print(TEXT_SMALL, 5, 67, "  Robot turns: 0->90->180->270->0 (PID controlled)");
-    pros::screen::print(TEXT_SMALL, 5, 82, "  Checks each turn ends on target (needs tuned PID)");
-    pros::screen::print(TEXT_SMALL, 5, 100, "YOU MUST:");
+    uiPrint(TEXT_SMALL, 5, 52, "WHAT HAPPENS:");
+    uiPrint(TEXT_SMALL, 5, 67, "  Robot turns: 0->90->180->270->0 (PID controlled)");
+    uiPrint(TEXT_SMALL, 5, 82, "  Checks each turn ends on target (needs tuned PID)");
+    uiPrint(TEXT_SMALL, 5, 100, "YOU MUST:");
     pros::screen::set_pen(0x44CC44);
-    pros::screen::print(TEXT_SMALL, 5, 115, "  >> Place robot on FLAT ground");
-    pros::screen::print(TEXT_SMALL, 5, 130, "  >> CLEAR the area (needs room to spin)");
-    pros::screen::print(TEXT_SMALL, 5, 145, "  >> Step back — do NOT touch during spin");
+    uiPrint(TEXT_SMALL, 5, 115, "  >> Place robot on FLAT ground");
+    uiPrint(TEXT_SMALL, 5, 130, "  >> CLEAR the area (needs room to spin)");
+    uiPrint(TEXT_SMALL, 5, 145, "  >> Step back - do NOT touch during spin");
     controller.print(0, 0, "Set robot down");
     waitReadyOrCountdown(60, "CLEAR! T4");
 
@@ -628,12 +620,12 @@ inline void validateIMU() {
 
         pros::screen::erase();
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 5, "Test 4: 360 ROTATION ACCURACY");
+        uiPrint(TEXT_MEDIUM, 5, 5, "Test 4: 360 ROTATION ACCURACY");
         pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 28, "STAND CLEAR — Robot turning!");
+        uiPrint(TEXT_SMALL, 5, 28, "STAND CLEAR - Robot turning!");
         pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 46, "Checks if IMU tracks rotations (~90/180/270/0 deg)");
-        pros::screen::print(TEXT_SMALL, 5, 61, "Each waypoint should be within 5.0 deg.");
+        uiPrint(TEXT_SMALL, 5, 46, "Checks if IMU tracks rotations (~90/180/270/0 deg)");
+        uiPrint(TEXT_SMALL, 5, 61, "Each waypoint should be within 5.0 deg.");
         controller.print(0, 0, "T4: Turning...");
 
         // Reset BOTH chassis frame AND raw IMU heading to sync them
@@ -663,7 +655,7 @@ inline void validateIMU() {
             // Display green if within 5.0° (pass threshold), red if > 5.0°
             bool ok = errs[s] < 5.0;
             pros::screen::set_pen(ok ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-            pros::screen::print(TEXT_SMALL, 5, 82 + s * 18,
+            uiPrint(TEXT_SMALL, 5, 82 + s * 18,
                 "  %3.0f -> %.1f (imu:%.1f)  err:%.2f  %lums  %s",
                 targets[s], chassisHeading, rawIMU, errs[s],
                 (unsigned long)(tAfter - tBefore), ok ? "OK" : "HIGH");
@@ -701,18 +693,18 @@ inline void validateIMU() {
     // ─── PREP FOR TEST 5 ────────────────────────────────────────────
     pros::screen::erase();
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_MEDIUM, 5, 5, "=== PREPARE FOR TEST 5 (FINAL) ===");
+    uiPrint(TEXT_MEDIUM, 5, 5, "=== PREPARE FOR TEST 5 (FINAL) ===");
     pros::screen::set_pen(0xFF44FF);
-    pros::screen::print(TEXT_MEDIUM, 5, 28, "NEXT: 3x Rotation Consistency");
+    uiPrint(TEXT_MEDIUM, 5, 28, "NEXT: 3x Rotation Consistency");
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_SMALL, 5, 52, "WHAT HAPPENS:");
-    pros::screen::print(TEXT_SMALL, 5, 67, "  Robot spins 3 complete 360-degree rotations");
-    pros::screen::print(TEXT_SMALL, 5, 82, "  Then YOU line it up again to check the IMU");
-    pros::screen::print(TEXT_SMALL, 5, 100, "YOU MUST:");
+    uiPrint(TEXT_SMALL, 5, 52, "WHAT HAPPENS:");
+    uiPrint(TEXT_SMALL, 5, 67, "  Robot spins 3 complete 360-degree rotations");
+    uiPrint(TEXT_SMALL, 5, 82, "  Then YOU line it up again to check the IMU");
+    uiPrint(TEXT_SMALL, 5, 100, "YOU MUST:");
     pros::screen::set_pen(0x44CC44);
-    pros::screen::print(TEXT_SMALL, 5, 115, "  >> Keep area CLEAR around robot");
-    pros::screen::print(TEXT_SMALL, 5, 130, "  >> Line the robot up with a TAPE LINE");
-    pros::screen::print(TEXT_SMALL, 5, 145, "  >> Do NOT touch until complete");
+    uiPrint(TEXT_SMALL, 5, 115, "  >> Keep area CLEAR around robot");
+    uiPrint(TEXT_SMALL, 5, 130, "  >> Line the robot up with a TAPE LINE");
+    uiPrint(TEXT_SMALL, 5, 145, "  >> Do NOT touch until complete");
     controller.print(0, 0, "Last test next");
     // The IMU can't check itself, so a person lines the robot up with a tape line
     // before and after the spins. Never on a timer: a missed line-up means a wrong result.
@@ -739,12 +731,12 @@ inline void validateIMU() {
 
         pros::screen::erase();
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 5, "Test 5: 3x ROTATION CONSISTENCY");
+        uiPrint(TEXT_MEDIUM, 5, 5, "Test 5: 3x ROTATION CONSISTENCY");
         pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 28, "STAND CLEAR — Robot spinning 3 full rotations!");
+        uiPrint(TEXT_SMALL, 5, 28, "STAND CLEAR - Robot spinning 3 full rotations!");
         pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 46, "Measures accumulated error over 3 full spins.");
-        pros::screen::print(TEXT_SMALL, 5, 61, "Growing error = systematic drift problem.");
+        uiPrint(TEXT_SMALL, 5, 46, "Measures accumulated error over 3 full spins.");
+        uiPrint(TEXT_SMALL, 5, 61, "Then you line the robot up again to check the IMU.");
         controller.print(0, 0, "T5: 3x Spins");
 
         chassis.setPose(0, 0, 0);
@@ -767,7 +759,7 @@ inline void validateIMU() {
             // Display green if within 5.0° (reasonable per-rotation error), red if > 5.0°
             bool rotOk = err < 5.0;
             pros::screen::set_pen(rotOk ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-            pros::screen::print(TEXT_SMALL, 5, 82 + rot * 20,
+            uiPrint(TEXT_SMALL, 5, 82 + rot * 20,
                 "  Rotation %d: heading=%.1f  err=%.2f  %s",
                 rot + 1, hEnd, err, rotOk ? "OK" : "HIGH");
 
@@ -780,8 +772,8 @@ inline void validateIMU() {
         }
 
         pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 162, "Line the robot up with the SAME tape line,");
-        pros::screen::print(TEXT_SMALL, 5, 177, "facing the same way. Then READY or A.");
+        uiPrint(TEXT_SMALL, 5, 162, "Line the robot up with the SAME tape line,");
+        uiPrint(TEXT_SMALL, 5, 177, "facing the same way. Then READY or A.");
         controller.print(0, 0, "Line up again");
         waitForPerson("On line? A=Done");
 
@@ -809,7 +801,7 @@ inline void validateIMU() {
 
     pros::screen::erase();
     pros::screen::set_pen(passed == 5 ? (uint32_t)0x44CC44 : (uint32_t)0xFF8800);
-    pros::screen::print(TEXT_MEDIUM, 5, 5, "=== IMU VALIDATION: %d/5 PASSED ===", passed);
+    uiPrint(TEXT_MEDIUM, 5, 5, "=== IMU VALIDATION: %d/5 PASSED ===", passed);
 
     // Color-coded result for each test
     for (int i = 0; i < 5; i++) {
@@ -821,7 +813,7 @@ inline void validateIMU() {
         else if (i == 3) snprintf(valStr, sizeof(valStr), "err=%.2f", testValues[i]);
         else snprintf(valStr, sizeof(valStr), "sum=%.2f", testValues[i]);
 
-        pros::screen::print(TEXT_SMALL, 5, 28 + i * 15,
+        uiPrint(TEXT_SMALL, 5, 28 + i * 15,
             "  %s T%d: %-18s %s  (%dx)",
             testPassed[i] ? "PASS" : "FAIL", i + 1, testNames[i], valStr, testRunCount[i]);
     }
@@ -829,44 +821,44 @@ inline void validateIMU() {
     // Overall assessment
     pros::screen::set_pen(0xFFFFFF);
     int totalRuns = testRunCount[0] + testRunCount[1] + testRunCount[2] + testRunCount[3] + testRunCount[4];
-    pros::screen::print(TEXT_SMALL, 5, 105, "Total test runs: %d (across 5 tests)", totalRuns);
+    uiPrint(TEXT_SMALL, 5, 103, "Total test runs: %d (across 5 tests)", totalRuns);
 
     // Insight-based recommendations
     pros::screen::set_pen(0xFFFF00);
-    int recY = 122;
+    int recY = 118;
     if (passed == 5) {
-        pros::screen::print(TEXT_SMALL, 5, recY, "IMU placement: EXCELLENT. Ready for competition.");
+        uiPrint(TEXT_SMALL, 5, recY, "IMU placement: EXCELLENT. Ready for competition.");
         logEvent("INSIGHT", "Summary", "overall", (double)passed, true, 5, "All tests passed");
     } else {
-        pros::screen::print(TEXT_SMALL, 5, recY, "RECOMMENDATIONS:");
-        recY += 14;
+        uiPrint(TEXT_SMALL, 5, recY, "RECOMMENDATIONS:");
+        recY += TEXT_SMALL_H;
         if (!testPassed[0]) {
-            pros::screen::print(TEXT_SMALL, 5, recY, "  - Static drift: check level surface, vibration isolation");
-            recY += 12;
+            uiPrint(TEXT_SMALL, 5, recY, "  - Static drift: check level surface, vibration isolation");
+            recY += TEXT_SMALL_H;
             logEvent("RECOMMENDATION", "StaticDrift", "action", staticDrift, false, 0.5,
                      "Check mounting level and vibration isolation");
         }
         if (!testPassed[1]) {
-            pros::screen::print(TEXT_SMALL, 5, recY, "  - Motor EMI: relocate IMU further from motors");
-            recY += 12;
+            uiPrint(TEXT_SMALL, 5, recY, "  - Motor EMI: relocate IMU further from motors");
+            recY += TEXT_SMALL_H;
             logEvent("RECOMMENDATION", "MotorVibration", "action", motorDrift, false, 1.0,
                      "Move IMU away from drive motors or add shielding");
         }
         if (!testPassed[2]) {
-            pros::screen::print(TEXT_SMALL, 5, recY, "  - Drive vibration: improve IMU mount rigidity");
-            recY += 12;
+            uiPrint(TEXT_SMALL, 5, recY, "  - Drive vibration: improve IMU mount rigidity");
+            recY += TEXT_SMALL_H;
             logEvent("RECOMMENDATION", "DriveVibration", "action", driveDrift, false, 2.0,
                      "IMU drifts under real driving - check mount and dampening");
         }
         if (!testPassed[3]) {
-            pros::screen::print(TEXT_SMALL, 5, recY, "  - Turns: tune the angular PID");
-            recY += 12;
+            uiPrint(TEXT_SMALL, 5, recY, "  - Turns: tune the angular PID");
+            recY += TEXT_SMALL_H;
             logEvent("RECOMMENDATION", "360Rotation", "action", err360, false, 5.0,
                      "Turns end off target - tune the angular PID");
         }
         if (!testPassed[4]) {
-            pros::screen::print(TEXT_SMALL, 5, recY, "  - 3x Rotation: re-check line-up, then IMU mount");
-            recY += 12;
+            uiPrint(TEXT_SMALL, 5, recY, "  - 3x Rotation: re-check line-up, then IMU mount");
+            recY += TEXT_SMALL_H;
             logEvent("RECOMMENDATION", "Consistency", "action", totalAccumulated, false, 12.0,
                      "IMU disagrees with the tape line - check line-up, mount, then IMU");
         }
@@ -906,7 +898,7 @@ inline void validateIMU() {
 
     // Display log file location at fixed bottom position to avoid overlap
     pros::screen::set_pen(0x888888);
-    pros::screen::print(TEXT_SMALL, 5, 225, "Full log: /usd/imu_validation.csv");
+    uiPrint(TEXT_SMALL, 5, 207, "Full log: /usd/imu_validation.csv");
 
     controller.print(0, 0, "IMU: %d/5 %s", passed, passed == 5 ? "GOOD" : "CHECK");
     controller.print(1, 0, "See brain screen");
