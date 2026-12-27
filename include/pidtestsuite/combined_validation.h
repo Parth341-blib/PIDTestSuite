@@ -2,6 +2,7 @@
 
 #include "pidtestsuite/common.h"
 #include "pidtestsuite/brain_ui.h"
+#include "pidtestsuite/push_check.h"
 
 inline void combinedPIDValidation() {
     // --- Open detailed log file ---
@@ -349,26 +350,70 @@ inline void combinedPIDValidation() {
     uiPrint(TEXT_MEDIUM, 5, 5, "=== COMBINED PID VALIDATION ===");
     pros::screen::set_pen(0xFFFFFF);
     uiPrint(TEXT_SMALL, 5, 28, "Validates angular + lateral PID working together.");
-    uiPrint(TEXT_SMALL, 5, 43, "HOW IT WORKS:");
-    uiPrint(TEXT_SMALL, 5, 58, "  1. Robot runs 7 combo tests (moves + turns)");
-    uiPrint(TEXT_SMALL, 5, 73, "  2. 30 s gap between tests for repositioning");
-    uiPrint(TEXT_SMALL, 5, 88, "  3. Each test needs DIFFERENT placement & space");
-    uiPrint(TEXT_SMALL, 5, 103, "  4. Screen shows WHERE to place & space needed");
-    uiPrint(TEXT_SMALL, 5, 118, "  5. Hands OFF while robot is moving!");
+    uiPrint(TEXT_SMALL, 5, 43, "  1. Robot runs 7 combo tests (moves + turns)");
+    uiPrint(TEXT_SMALL, 5, 58, "  2. 30 s gap between tests for repositioning");
+    uiPrint(TEXT_SMALL, 5, 73, "  3. Each test needs DIFFERENT placement & space");
+    uiPrint(TEXT_SMALL, 5, 88, "  4. Screen shows WHERE to place & space needed");
+    uiPrint(TEXT_SMALL, 5, 103, "  5. Hands OFF while it moves! SKIP (or X) stops it");
     pros::screen::set_pen(0xFFFF00);
-    uiPrint(TEXT_SMALL, 5, 133, "  Using YOUR PID values from tuning:");
+    uiPrint(TEXT_SMALL, 5, 118, "  Using YOUR PID values from tuning:");
     pros::screen::set_pen(0x44CCFF);
-    uiPrint(TEXT_SMALL, 5, 148, "  Lat kP=%.2f kD=%.2f  |  Ang kP=%.2f kD=%.2f",
+    uiPrint(TEXT_SMALL, 5, 133, "  Lat kP=%.2f kD=%.2f  |  Ang kP=%.2f kD=%.2f",
         lateral_controller.kP, lateral_controller.kD, angular_controller.kP, angular_controller.kD);
     pros::screen::set_pen(0xFF8800);
-    uiPrint(TEXT_SMALL, 5, 163, "  FIRST: %s", tests[0].space);
-    uiPrint(TEXT_SMALL, 5, 178, "  %s", tests[0].place);
+    uiPrint(TEXT_SMALL, 5, 148, "  FIRST: %s", tests[0].space);
+    uiPrint(TEXT_SMALL, 5, 163, "  %s", tests[0].place);
     controller.print(0, 0, "Combined PID Val");
 
-    waitForReady(200, "Start");
+    bool skipNext = waitReadyOrSkip(178, "Start", 30);
+
+    // Shows where to put the robot for test `next`, then READY or SKIP.
+    // Returns true for SKIP. After a hand push somebody is holding the robot,
+    // so it never starts by itself then.
+    auto promptNextTest = [&](int next, bool afterPush) -> bool {
+        pros::screen::erase();
+        pros::screen::set_pen(0x44CC44);
+        if (afterPush) {
+            uiPrint(TEXT_MEDIUM, 5, 5, "Test %d SKIPPED", next);
+        } else {
+            uiPrint(TEXT_MEDIUM, 5, 5,
+                "Test %d DONE | pe=%.1f\" ae=%.1f", next, testPosErr[next - 1], testAngErr[next - 1]);
+        }
+
+        pros::screen::set_pen(0xFFFFFF);
+        uiPrint(TEXT_MEDIUM, 5, 30,
+            "NEXT: Test %d/%d - %s", next + 1, NUM_TESTS, tests[next].name);
+        uiPrint(TEXT_SMALL, 5, 52, "%s", tests[next].desc);
+
+        pros::screen::set_pen(0xFF8800);
+        uiPrint(TEXT_SMALL, 5, 70, "PLACEMENT:");
+        pros::screen::set_pen(0xFFFF00);
+        uiPrint(TEXT_SMALL, 5, 85, "  Space: %s", tests[next].space);
+        uiPrint(TEXT_SMALL, 5, 100, "  %s", tests[next].place);
+
+        pros::screen::set_pen(0xFFFFFF);
+        uiPrint(TEXT_SMALL, 5, 120, "Pick up robot, place at NEW position,");
+        uiPrint(TEXT_SMALL, 5, 135, "point STRAIGHT, set down, tap READY.");
+
+        controller.print(0, 0, "Next:%s", tests[next].ctrlName);
+        return waitReadyOrSkip(178, "Next test", afterPush ? 0 : 30);
+    };
+
+    // SKIP: the test stays out of the results; check the odom pod by hand instead.
+    auto skipTest = [&](int t, const char* when) {
+        logEvent("TEST_SKIPPED", t + 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                 0, 0, 0, 0, false, when);
+        handPushCheck();
+    };
 
     // ─── RUN 7 SUB-TESTS ────────────────────────────────────────────
     for (int t = 0; t < NUM_TESTS; t++) {
+        const bool lastTest = (t == NUM_TESTS - 1);
+        if (skipNext) {
+            skipTest(t, "skipped before the test");
+            skipNext = !lastTest && promptNextTest(t + 1, true);
+            continue;
+        }
 
         // Show test info
         pros::screen::erase();
@@ -381,7 +426,7 @@ inline void combinedPIDValidation() {
         pros::screen::set_pen(0xFFFF00);
         uiPrint(TEXT_SMALL, 5, 56, "Running...");
         controller.print(0, 0, "T%d/%d %s", t + 1, NUM_TESTS, tests[t].ctrlName);
-        controller.print(1, 0, "Running...");
+        controller.print(1, 0, "X=Skip         ");
 
         // Reset pose at start of each test
         chassis.setPose(0, 0, 0);
@@ -416,10 +461,12 @@ inline void combinedPIDValidation() {
 
         double maxStepErr = 0;
         int stepNum = 0;
+        SkipWatcher skipButton; // once tapped, the remaining steps do nothing
 
         // Lambda: execute a move, log position, track error
         auto doMove = [&](float targetX, float targetY, float expX, float expY, float expH,
                           bool forwards, const char* moveDesc) {
+            if (skipButton.pressed()) return;
             stepNum++;
             totalMoves++;
             lemlib::MoveToPointParams params;
@@ -432,9 +479,10 @@ inline void combinedPIDValidation() {
             totalMoveDist += moveDist;
             int timeout = getMoveTimeout(moveDist);
             uint32_t t0 = pros::millis();
-            chassis.moveToPoint(targetX, targetY, timeout, params, false);
+            chassis.moveToPoint(targetX, targetY, timeout, params, true); // async so SKIP can stop it
+            if (skipButton.waitMotion()) return;
             uint32_t t1 = pros::millis();
-            pros::delay(500);
+            if (skipButton.wait(500)) return;
             lemlib::Pose p = chassis.getPose();
             double pe = posError(p.x, p.y, expX, expY);
             double ae = angError(p.theta, expH);
@@ -463,14 +511,16 @@ inline void combinedPIDValidation() {
         };
 
         auto doTurn = [&](float heading, float expH, const char* turnDesc) {
+            if (skipButton.pressed()) return;
             stepNum++;
             totalTurns++;
             // Capture position BEFORE turn to measure drift
             lemlib::Pose before = chassis.getPose();
             uint32_t t0 = pros::millis();
-            chassis.turnToHeading(heading, TURN_TIMEOUT, {}, false);
+            chassis.turnToHeading(heading, TURN_TIMEOUT, {}, true);
+            if (skipButton.waitMotion()) return;
             uint32_t t1 = pros::millis();
-            pros::delay(300);
+            if (skipButton.wait(300)) return;
             lemlib::Pose p = chassis.getPose();
             double ae = angError(p.theta, expH);
             bool timedOut = (t1 - t0) >= (uint32_t)TURN_TIMEOUT;
@@ -482,9 +532,10 @@ inline void combinedPIDValidation() {
             while (ae > TURN_OK_DEG && retries < TURN_MAX_RETRIES) {
                 retries++;
                 uint32_t rt0 = pros::millis();
-                chassis.turnToHeading(heading, TURN_RETRY_MS, {}, false);
+                chassis.turnToHeading(heading, TURN_RETRY_MS, {}, true);
+                if (skipButton.waitMotion()) return;
                 uint32_t rt1 = pros::millis();
-                pros::delay(200);
+                if (skipButton.wait(200)) return;
                 lemlib::Pose rp = chassis.getPose();
                 double newAe = angError(rp.theta, expH);
                 bool rTimedOut = (rt1 - rt0) >= (uint32_t)TURN_RETRY_MS;
@@ -597,6 +648,17 @@ inline void combinedPIDValidation() {
                 break;
         }
 
+        if (skipButton.pressed()) {
+            closeTestTrajectoryFile(t);
+            skipTest(t, "stopped during the test");
+            skipNext = !lastTest && promptNextTest(t + 1, true);
+            continue;
+        }
+
+        // The robot has stopped, so take SKIP away; the RESULT line needs the space
+        pros::screen::set_pen(0x000000);
+        pros::screen::fill_rect(SKIP_BUTTON.x0 - 5, SKIP_BUTTON.y0 - 5, SKIP_BUTTON.x1 + 5, SKIP_BUTTON.y1 + 4);
+
         // Get final position for this test
         pros::delay(500);
         lemlib::Pose finalP = chassis.getPose();
@@ -643,46 +705,8 @@ inline void combinedPIDValidation() {
 
         controller.print(0, 0, "T%d pe=%.1f ae=%.1f", t + 1, finalPE, finalAE);
 
-        // Between tests: show NEXT test's placement requirements
-        if (t < NUM_TESTS - 1) {
-            // Full between-test info screen
-            pros::screen::erase();
-            pros::screen::set_pen(0x44CC44);
-            uiPrint(TEXT_MEDIUM, 5, 5,
-                "Test %d DONE | pe=%.1f\" ae=%.1f", t + 1, finalPE, finalAE);
-
-            pros::screen::set_pen(0xFFFFFF);
-            uiPrint(TEXT_MEDIUM, 5, 30,
-                "NEXT: Test %d/%d - %s", t + 2, NUM_TESTS, tests[t + 1].name);
-            uiPrint(TEXT_SMALL, 5, 52,
-                "%s", tests[t + 1].desc);
-
-            pros::screen::set_pen(0xFF8800);
-            uiPrint(TEXT_SMALL, 5, 70,
-                "PLACEMENT:");
-            pros::screen::set_pen(0xFFFF00);
-            uiPrint(TEXT_SMALL, 5, 85,
-                "  Space: %s", tests[t + 1].space);
-            uiPrint(TEXT_SMALL, 5, 100,
-                "  %s", tests[t + 1].place);
-
-            pros::screen::set_pen(0xFFFFFF);
-            uiPrint(TEXT_SMALL, 5, 120,
-                "Pick up robot, place at NEW position,");
-            uiPrint(TEXT_SMALL, 5, 135,
-                "point STRAIGHT, set down, tap READY.");
-
-            pros::screen::set_pen(0xAAAAAA);
-            uiPrint(TEXT_SMALL, 5, 155,
-                "Starts by itself after 30 s.");
-
-            controller.print(0, 0, "Next:%s", tests[t + 1].ctrlName);
-
-            waitForReady(178, "Next test");
-        }
-        
-        // Close trajectory file for this test
         closeTestTrajectoryFile(t);
+        if (!lastTest) skipNext = promptNextTest(t + 1, false);
     }
 
     // ─── SESSION SUMMARY & INSIGHTS ─────────────────────────────────
@@ -751,7 +775,9 @@ inline void combinedPIDValidation() {
     };
 
     // Overall quality
-    if (avgPosErr < 2.0 && avgAngErr < 3.0) {
+    if (completedCount == 0) {
+        logInsight("NO_DATA: Every test was skipped, so nothing was validated.");
+    } else if (avgPosErr < 2.0 && avgAngErr < 3.0) {
         logInsight("GOOD: Combined PID values working well. Avg pos err < 2 in; ang err < 3 deg.");
     }
     if (avgPosErr >= 2.0) {
@@ -870,14 +896,19 @@ inline void combinedPIDValidation() {
     pros::screen::set_pen(0xFFFFFF);
     uiPrint(TEXT_SMALL, 5, 43, "Tests: %d/%d completed", completedCount, NUM_TESTS);
 
-    pros::screen::set_pen(avgPosErr < 2.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-    uiPrint(TEXT_SMALL, 5, 58,
-        "Avg pos err: %.1f\"  Max: %.1f\" (%s)",
-        avgPosErr, maxPosErr, tests[worstPosTest].name);
-    pros::screen::set_pen(avgAngErr < 3.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-    uiPrint(TEXT_SMALL, 5, 73,
-        "Avg ang err: %.1f deg  Max: %.1f deg (%s)",
-        avgAngErr, maxAngErr, tests[worstAngTest].name);
+    if (completedCount == 0) {
+        pros::screen::set_pen(0xFF8800);
+        uiPrint(TEXT_SMALL, 5, 68, "Every test was skipped, so nothing was validated.");
+    } else {
+        pros::screen::set_pen(avgPosErr < 2.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
+        uiPrint(TEXT_SMALL, 5, 58,
+            "Avg pos err: %.1f\"  Max: %.1f\" (%s)",
+            avgPosErr, maxPosErr, tests[worstPosTest].name);
+        pros::screen::set_pen(avgAngErr < 3.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
+        uiPrint(TEXT_SMALL, 5, 73,
+            "Avg ang err: %.1f deg  Max: %.1f deg (%s)",
+            avgAngErr, maxAngErr, tests[worstAngTest].name);
+    }
 
     if (closedCount > 0) {
         pros::screen::set_pen(avgClosedErr < 3.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
@@ -899,7 +930,8 @@ inline void combinedPIDValidation() {
             i + 1, tests[i].name, testPosErr[i], testAngErr[i]);
     }
 
-    controller.print(0, 0, "PE:%.1f AE:%.1f", avgPosErr, avgAngErr);
+    if (completedCount == 0) controller.print(0, 0, "All skipped    ");
+    else controller.print(0, 0, "PE:%.1f AE:%.1f", avgPosErr, avgAngErr);
     controller.print(1, 0, "See brain + logs");
 
     // Wait for user to read, then return
