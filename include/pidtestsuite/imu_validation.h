@@ -397,7 +397,17 @@ inline void validateIMU() {
     pros::screen::set_pen(0xFFFFFF);
     pros::screen::print(TEXT_SMALL, 5, 148, "  Keep holding until motors stop!");
     controller.print(0, 0, "HOLD ROBOT!");
-    waitReadyOrCountdown(60, "HOLD! T2");
+    // Full-power test: never start on a timer. Someone must confirm they have the robot.
+    drainTouch();
+    drawButton(btnReadyWelcome);
+    pros::screen::set_pen(0xFFFF00);
+    pros::screen::print(TEXT_SMALL, 5, 175, "  Will NOT start until you tap READY or press A");
+    controller.print(1, 0, "HOLD! A=Start");
+    while (!buttonHit(btnReadyWelcome) && !controller.get_digital_new_press(DIGITAL_A)) {
+        pros::delay(50);
+    }
+    drainTouch();
+    pros::delay(300);
 
     // ═════════════════════════════════════════════════════════════════
     // TEST 2: MOTOR VIBRATION (5 seconds)
