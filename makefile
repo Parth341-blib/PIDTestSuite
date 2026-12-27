@@ -48,3 +48,15 @@ TEMPLATE_FILES=$(INCDIR)/$(LIBNAME)/*.h $(INCDIR)/$(LIBNAME)/*.hpp
 ################################################################################
 ########## Nothing below this line should be edited by typical users ###########
 -include ./common.mk
+
+################################################################################
+# Package the tuning suite for other teams: `pros make package` writes
+# PIDTestSuite@<version>.zip. The suite is header-only, so only
+# include/pidtestsuite ships and this robot's own code stays out. That is why
+# this does not use the IS_LIBRARY/template settings above.
+SUITE_NAME:=PIDTestSuite
+SUITE_VERSION:=0.1.0
+
+.PHONY: package
+package:
+	pros c create-template . $(SUITE_NAME) $(SUITE_VERSION) --system "include/pidtestsuite/*.h" --target v5 --kernels "^4.1.0"
