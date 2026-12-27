@@ -93,13 +93,13 @@ inline void combinedPIDValidation() {
         if (screenDirty) {
             pros::screen::erase();
             pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_MEDIUM, 5, 5, "=== PID VALUES INPUT ===");
+            uiPrint(TEXT_MEDIUM, 5, 5, "=== PID VALUES INPUT ===");
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 23, "Enter values from tuning sessions:");
+            uiPrint(TEXT_SMALL, 5, 26, "Enter values from tuning sessions:");
             pros::screen::set_pen(0x44CCFF);
-            pros::screen::print(TEXT_SMALL, 5, 38, "Lateral: kP=%.2f  kD=%.2f", lateralKP, lateralKD);
+            uiPrint(TEXT_SMALL, 5, 41, "Lateral: kP=%.2f  kD=%.2f", lateralKP, lateralKD);
             pros::screen::set_pen(0xFFCC44);
-            pros::screen::print(TEXT_SMALL, 5, 52, "Angular: kP=%.2f  kD=%.2f", angularKP, angularKD);
+            uiPrint(TEXT_SMALL, 5, 56, "Angular: kP=%.2f  kD=%.2f", angularKP, angularKD);
             
             // Draw all buttons first
             drawButton(btnLatEdit);
@@ -107,40 +107,23 @@ inline void combinedPIDValidation() {
             drawButton(btnConfirm);
             drawButton(btnCancel);
             
-            // Highlight selected button with thick white border
-            uint32_t highlightColor = 0xFFFFFF;  // White
+            // Highlight selected button with a white border
             if (selectedRow == 0 && selectedCol == 0) {
                 // Draw thick white border around EDIT LATERAL
-                pros::screen::set_pen(highlightColor);
-                for (int i = 0; i < 5; i++) {
-                    pros::screen::draw_rect(btnLatEdit.x0 - 5 + i, btnLatEdit.y0 - 5 + i, 
-                                           btnLatEdit.x1 + 5 - i, btnLatEdit.y1 + 5 - i);
-                }
+                drawButtonHighlight(btnLatEdit);
             } else if (selectedRow == 0 && selectedCol == 1) {
                 // Draw thick white border around EDIT ANGULAR
-                pros::screen::set_pen(highlightColor);
-                for (int i = 0; i < 5; i++) {
-                    pros::screen::draw_rect(btnAngEdit.x0 - 5 + i, btnAngEdit.y0 - 5 + i, 
-                                           btnAngEdit.x1 + 5 - i, btnAngEdit.y1 + 5 - i);
-                }
+                drawButtonHighlight(btnAngEdit);
             } else if (selectedRow == 1 && selectedCol == 0) {
                 // Draw thick white border around CONFIRM
-                pros::screen::set_pen(highlightColor);
-                for (int i = 0; i < 5; i++) {
-                    pros::screen::draw_rect(btnConfirm.x0 - 5 + i, btnConfirm.y0 - 5 + i, 
-                                           btnConfirm.x1 + 5 - i, btnConfirm.y1 + 5 - i);
-                }
+                drawButtonHighlight(btnConfirm);
             } else {  // selectedRow == 1 && selectedCol == 1
                 // Draw thick white border around SKIP
-                pros::screen::set_pen(highlightColor);
-                for (int i = 0; i < 5; i++) {
-                    pros::screen::draw_rect(btnCancel.x0 - 5 + i, btnCancel.y0 - 5 + i, 
-                                           btnCancel.x1 + 5 - i, btnCancel.y1 + 5 - i);
-                }
+                drawButtonHighlight(btnCancel);
             }
             
             pros::screen::set_pen(0xAAAAAA);
-            pros::screen::print(TEXT_SMALL, 5, 165, "U/D/L/R=Navigate | A=Select | X=Skip | B=Back");
+            uiPrint(TEXT_SMALL, 5, 165, "U/D/L/R=Navigate | A=Select | X=Skip | B=Back");
             
             screenDirty = false;  // Mark screen as clean
         }
@@ -363,27 +346,26 @@ inline void combinedPIDValidation() {
     // ─── INITIAL INSTRUCTIONS ───────────────────────────────────────
     pros::screen::erase();
     pros::screen::set_pen(0x44CC44);
-    pros::screen::print(TEXT_MEDIUM, 5, 5, "=== COMBINED PID VALIDATION ===");
+    uiPrint(TEXT_MEDIUM, 5, 5, "=== COMBINED PID VALIDATION ===");
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_SMALL, 5, 28, "Validates angular + lateral PID working together.");
-    pros::screen::print(TEXT_SMALL, 5, 43, "HOW IT WORKS:");
-    pros::screen::print(TEXT_SMALL, 5, 56, "  1. Robot runs 7 combo tests (moves + turns)");
-    pros::screen::print(TEXT_SMALL, 5, 69, "  2. 1 min gap between tests for repositioning");
-    pros::screen::print(TEXT_SMALL, 5, 82, "  3. Each test needs DIFFERENT placement & space");
-    pros::screen::print(TEXT_SMALL, 5, 95, "  4. Screen shows WHERE to place & space needed");
-    pros::screen::print(TEXT_SMALL, 5, 108, "  5. Hands OFF while robot is moving!");
+    uiPrint(TEXT_SMALL, 5, 28, "Validates angular + lateral PID working together.");
+    uiPrint(TEXT_SMALL, 5, 43, "HOW IT WORKS:");
+    uiPrint(TEXT_SMALL, 5, 58, "  1. Robot runs 7 combo tests (moves + turns)");
+    uiPrint(TEXT_SMALL, 5, 73, "  2. 30 s gap between tests for repositioning");
+    uiPrint(TEXT_SMALL, 5, 88, "  3. Each test needs DIFFERENT placement & space");
+    uiPrint(TEXT_SMALL, 5, 103, "  4. Screen shows WHERE to place & space needed");
+    uiPrint(TEXT_SMALL, 5, 118, "  5. Hands OFF while robot is moving!");
     pros::screen::set_pen(0xFFFF00);
-    pros::screen::print(TEXT_SMALL, 5, 123, "  Using YOUR PID values from tuning:");
+    uiPrint(TEXT_SMALL, 5, 133, "  Using YOUR PID values from tuning:");
     pros::screen::set_pen(0x44CCFF);
-    pros::screen::print(TEXT_SMALL, 5, 135, "  Lat: kP=%.2f kD=%.2f", lateral_controller.kP, lateral_controller.kD);
-    pros::screen::set_pen(0xFFCC44);
-    pros::screen::print(TEXT_SMALL, 5, 147, "  Ang: kP=%.2f kD=%.2f", angular_controller.kP, angular_controller.kD);
+    uiPrint(TEXT_SMALL, 5, 148, "  Lat kP=%.2f kD=%.2f  |  Ang kP=%.2f kD=%.2f",
+        lateral_controller.kP, lateral_controller.kD, angular_controller.kP, angular_controller.kD);
     pros::screen::set_pen(0xFF8800);
-    pros::screen::print(TEXT_SMALL, 5, 161, "  FIRST: %s", tests[0].space);
-    pros::screen::print(TEXT_SMALL, 5, 174, "  %s", tests[0].place);
+    uiPrint(TEXT_SMALL, 5, 163, "  FIRST: %s", tests[0].space);
+    uiPrint(TEXT_SMALL, 5, 178, "  %s", tests[0].place);
     controller.print(0, 0, "Combined PID Val");
 
-    waitForReady(178, "Start");
+    waitForReady(200, "Start");
 
     // ─── RUN 7 SUB-TESTS ────────────────────────────────────────────
     for (int t = 0; t < NUM_TESTS; t++) {
@@ -391,13 +373,13 @@ inline void combinedPIDValidation() {
         // Show test info
         pros::screen::erase();
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 5,
+        uiPrint(TEXT_MEDIUM, 5, 5,
             "Test %d/%d: %s", t + 1, NUM_TESTS, tests[t].name);
-        pros::screen::print(TEXT_SMALL, 5, 28, "%s", tests[t].desc);
+        uiPrint(TEXT_SMALL, 5, 26, "%s", tests[t].desc);
         pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 41, "Space: %s", tests[t].space);
+        uiPrint(TEXT_SMALL, 5, 41, "Space: %s", tests[t].space);
         pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 54, "Running...");
+        uiPrint(TEXT_SMALL, 5, 56, "Running...");
         controller.print(0, 0, "T%d/%d %s", t + 1, NUM_TESTS, tests[t].ctrlName);
         controller.print(1, 0, "Running...");
 
@@ -420,8 +402,8 @@ inline void combinedPIDValidation() {
             // Warn if battery is low — results will be degraded
             if (battMv < LOW_BATTERY_MV) {
                 pros::screen::set_pen(0xFF4444);
-                pros::screen::print(TEXT_SMALL, 5, 54,
-                    "LOW BATTERY %dmV — results may be inaccurate!", battMv);
+                uiPrint(TEXT_SMALL, 5, 56,
+                    "LOW BATTERY %dmV - results may be inaccurate!", battMv);
                 controller.print(1, 0, "LOW BATT %dmV!", battMv);
                 char warnDetail[80];
                 snprintf(warnDetail, sizeof(warnDetail),
@@ -475,7 +457,7 @@ inline void combinedPIDValidation() {
             logTrajectory(t, p.x, p.y);
 
             pros::screen::set_pen(pe < 1.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-            pros::screen::print(TEXT_SMALL, 5, 54 + stepNum * 15,
+            uiPrint(TEXT_SMALL, 5, 56 + stepNum * 15,
                 "  %s -> (%.1f,%.1f) h=%.1f pe=%.1f\" ae=%.1f",
                 moveDesc, p.x, p.y, p.theta, pe, ae);
         };
@@ -536,7 +518,7 @@ inline void combinedPIDValidation() {
             logTrajectory(t, p.x, p.y);
 
             pros::screen::set_pen(ae < 2.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-            pros::screen::print(TEXT_SMALL, 5, 54 + stepNum * 15,
+            uiPrint(TEXT_SMALL, 5, 56 + stepNum * 15,
                 "  %s -> h=%.1f ae=%.1f drft=%.1f r=%d",
                 turnDesc, p.theta, ae, turnDrift, retries);
         };
@@ -653,10 +635,9 @@ inline void combinedPIDValidation() {
                  finalXE, finalYE, 0, 0, false, summary);
 
         // Show test result
-        int resultY = 54 + (stepNum + 1) * 15;
-        if (resultY > 160) resultY = 160;
+        int resultY = 60 + (stepNum + 1) * 15;
         pros::screen::set_pen(finalPE < 2.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-        pros::screen::print(TEXT_SMALL, 5, resultY,
+        uiPrint(TEXT_SMALL, 5, resultY,
             "RESULT: pos=(%.1f,%.1f) h=%.1f | pe=%.1f\" ae=%.1f",
             finalP.x, finalP.y, finalP.theta, finalPE, finalAE);
 
@@ -667,33 +648,33 @@ inline void combinedPIDValidation() {
             // Full between-test info screen
             pros::screen::erase();
             pros::screen::set_pen(0x44CC44);
-            pros::screen::print(TEXT_MEDIUM, 5, 5,
+            uiPrint(TEXT_MEDIUM, 5, 5,
                 "Test %d DONE | pe=%.1f\" ae=%.1f", t + 1, finalPE, finalAE);
 
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_MEDIUM, 5, 30,
+            uiPrint(TEXT_MEDIUM, 5, 30,
                 "NEXT: Test %d/%d - %s", t + 2, NUM_TESTS, tests[t + 1].name);
-            pros::screen::print(TEXT_SMALL, 5, 52,
+            uiPrint(TEXT_SMALL, 5, 52,
                 "%s", tests[t + 1].desc);
 
             pros::screen::set_pen(0xFF8800);
-            pros::screen::print(TEXT_SMALL, 5, 70,
+            uiPrint(TEXT_SMALL, 5, 70,
                 "PLACEMENT:");
             pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_SMALL, 5, 85,
+            uiPrint(TEXT_SMALL, 5, 85,
                 "  Space: %s", tests[t + 1].space);
-            pros::screen::print(TEXT_SMALL, 5, 100,
+            uiPrint(TEXT_SMALL, 5, 100,
                 "  %s", tests[t + 1].place);
 
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 120,
+            uiPrint(TEXT_SMALL, 5, 120,
                 "Pick up robot, place at NEW position,");
-            pros::screen::print(TEXT_SMALL, 5, 135,
+            uiPrint(TEXT_SMALL, 5, 135,
                 "point STRAIGHT, set down, tap READY.");
 
             pros::screen::set_pen(0xAAAAAA);
-            pros::screen::print(TEXT_SMALL, 5, 155,
-                "1 min countdown — tap READY when placed.");
+            uiPrint(TEXT_SMALL, 5, 155,
+                "Starts by itself after 30 s.");
 
             controller.print(0, 0, "Next:%s", tests[t + 1].ctrlName);
 
@@ -881,32 +862,31 @@ inline void combinedPIDValidation() {
     // ─── FINAL SUMMARY SCREEN ───────────────────────────────────────
     pros::screen::erase();
     pros::screen::set_pen(0x44CC44);
-    pros::screen::print(TEXT_MEDIUM, 5, 5, "=== COMBINED PID VALIDATION DONE ===");
+    uiPrint(TEXT_MEDIUM, 5, 5, "=== COMBINED PID VALIDATION DONE ===");
     pros::screen::set_pen(0xFFFFFF);
     pros::screen::set_pen(0x44CCFF);
-    pros::screen::print(TEXT_SMALL, 5, 28, "Lat: kP=%.2f kD=%.2f", lateral_controller.kP, lateral_controller.kD);
-    pros::screen::set_pen(0xFFCC44);
-    pros::screen::print(TEXT_SMALL, 5, 40, "Ang: kP=%.2f kD=%.2f", angular_controller.kP, angular_controller.kD);
+    uiPrint(TEXT_SMALL, 5, 28, "Lat kP=%.2f kD=%.2f  |  Ang kP=%.2f kD=%.2f",
+        lateral_controller.kP, lateral_controller.kD, angular_controller.kP, angular_controller.kD);
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_SMALL, 5, 52, "Tests: %d/%d completed", completedCount, NUM_TESTS);
+    uiPrint(TEXT_SMALL, 5, 43, "Tests: %d/%d completed", completedCount, NUM_TESTS);
 
     pros::screen::set_pen(avgPosErr < 2.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-    pros::screen::print(TEXT_SMALL, 5, 68,
+    uiPrint(TEXT_SMALL, 5, 58,
         "Avg pos err: %.1f\"  Max: %.1f\" (%s)",
         avgPosErr, maxPosErr, tests[worstPosTest].name);
     pros::screen::set_pen(avgAngErr < 3.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-    pros::screen::print(TEXT_SMALL, 5, 84,
+    uiPrint(TEXT_SMALL, 5, 73,
         "Avg ang err: %.1f deg  Max: %.1f deg (%s)",
         avgAngErr, maxAngErr, tests[worstAngTest].name);
 
     if (closedCount > 0) {
         pros::screen::set_pen(avgClosedErr < 3.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-        pros::screen::print(TEXT_SMALL, 5, 94,
+        uiPrint(TEXT_SMALL, 5, 88,
             "Closed-loop (squares/rect) avg err: %.1f\"", avgClosedErr);
     }
     if (openCount > 0) {
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_SMALL, 5, 110,
+        uiPrint(TEXT_SMALL, 5, 103,
             "Open-loop (L-shapes) avg err: %.1f\"", avgOpenErr);
     }
 
@@ -914,7 +894,7 @@ inline void combinedPIDValidation() {
     pros::screen::set_pen(0xAAAAAA);
     for (int i = 0; i < NUM_TESTS && i < 7; i++) {
         if (!testCompleted[i]) continue;
-        pros::screen::print(TEXT_SMALL, 5, 128 + i * 14,
+        uiPrint(TEXT_SMALL, 5, 118 + i * 15,
             "T%d %s: pos=%.1f\" ang=%.1f",
             i + 1, tests[i].name, testPosErr[i], testAngErr[i]);
     }
