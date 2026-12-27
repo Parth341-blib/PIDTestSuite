@@ -5,14 +5,6 @@
 #include "pidtestsuite/push_check.h"
 #include <vector>
 
-// Simple lateral PID test: drive 24" forward
-inline void lateralPIDTuning() {
-    chassis.setPose(0, 0, 0);
-    chassis.moveToPoint(0, 24, 2000);
-    pros::delay(1000);
-    chassis.tank(-127,-127);
-}
-
 // Interactive guided lateral PID tuning with brain screen UI.
 // Runs 8 drive tests per round, auto-classifies via trajectory sampling.
 // Logs to /usd/lateral_pid_tune_kp<kP>_kd<kD>.csv and individual trajectory files with round/PID values.

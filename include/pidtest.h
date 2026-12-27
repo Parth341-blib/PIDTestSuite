@@ -4,7 +4,6 @@
 // Extracted from auton.cpp (branch: user/Parth/PIDTestSuite)
 
 // Simple PID tuning routines
-extern void lateralPIDTuning();
 extern void angularPIDTuning();
 
 // Guided interactive PID tuning (touchscreen-based)
