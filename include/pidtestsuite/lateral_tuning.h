@@ -338,13 +338,13 @@ inline void guidedLateralPIDTuning() {
     auto promptNextTest = [&](int next, bool afterPush) -> bool {
         if (afterPush) pros::screen::erase();
         pros::screen::set_pen(0x44CC44);
-        pros::screen::print(TEXT_MEDIUM, 5, 115,
+        uiPrint(TEXT_MEDIUM, 5, 123,
             "=== PICK UP ROBOT & RESET ===");
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_SMALL, 5, 138,
+        uiPrint(TEXT_SMALL, 5, 143,
             "1. Pick up  2. Tape mark  3. Point STRAIGHT  4. Set down");
         pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 155,
+        uiPrint(TEXT_SMALL, 5, 158,
             "NEXT TEST: %s  (kP=%.2f kD=%.2f)",
             tests[next].desc, workingKP, workingKD);
         controller.print(0, 0, "Next: %s", tests[next].desc);
@@ -382,13 +382,13 @@ inline void guidedLateralPIDTuning() {
             // Show which sub-test is running
             pros::screen::erase();
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_MEDIUM, 5, 5,
+            uiPrint(TEXT_MEDIUM, 5, 5,
                 "Round %d   Test %d/%d   kP=%.2f  kD=%.2f",
                 round, t + 1, NUM_TESTS, workingKP, workingKD);
-            pros::screen::print(TEXT_SMALL, 5, 30,
+            uiPrint(TEXT_SMALL, 5, 30,
                 "Running: %s", test.desc);
             pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_SMALL, 5, 48,
+            uiPrint(TEXT_SMALL, 5, 48,
                 "WATCH: Does it go TOO FAR? STOP SHORT? WOBBLE?");
             controller.print(0, 0, "R%d T%d/%d X=Skip", round, t + 1, NUM_TESTS);
             controller.print(1, 0, "%s", test.desc);
@@ -517,7 +517,7 @@ inline void guidedLateralPIDTuning() {
             }
 
             pros::screen::set_pen(fwdErr < 1.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-            pros::screen::print(TEXT_SMALL, 5, 68,
+            uiPrint(TEXT_SMALL, 5, 63,
                 "  Fwd %.0f\" -> (%.1f, %.1f)  err:%.1f\"  drift:%.1f\"  %lums %s",
                 test.distance, p.x, p.y, fwdErr, lateralDrift,
                 (unsigned long)fwdTime, fwdErr < 1.0 ? "OK" : "HIGH");
@@ -526,13 +526,13 @@ inline void guidedLateralPIDTuning() {
             // Only show if there's genuine oscillation risk: multiple overshoots + peak, or very high reversals
             if ((overshootCount >= 2 && peakOvershoot > 1.5) || directionReversals >= 5) {
                 pros::screen::set_pen(0xFF8800);
-                pros::screen::print(TEXT_SMALL, 5, 84,
+                uiPrint(TEXT_SMALL, 5, 78,
                     "  OSCILLATION: %d overshoots (peak %.1f\"), %d dir-reversals",
                     overshootCount, peakOvershoot, directionReversals);
             } else if (overshootCount >= 2 || directionReversals >= 3) {
                 // Mild oscillation signals (below threshold for full OSCILLATES classification)
                 pros::screen::set_pen(0xFFAA00);
-                pros::screen::print(TEXT_SMALL, 5, 84,
+                uiPrint(TEXT_SMALL, 5, 78,
                     "  MILD: %d overshoots (peak %.1f\"), %d reversals",
                     overshootCount, peakOvershoot, directionReversals);
             }
@@ -587,7 +587,7 @@ inline void guidedLateralPIDTuning() {
                              0, p2.y, 0, "stopped during the return drive");
                 } else {
                     pros::screen::set_pen(returnErr < 1.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-                    pros::screen::print(TEXT_SMALL, 5, 84,
+                    uiPrint(TEXT_SMALL, 5, 93,
                         "  Rev -> (%.1f, %.1f)  return_err:%.1f\"  %lums",
                         p2.x, p2.y, returnErr, (unsigned long)revTime);
 
@@ -731,7 +731,7 @@ inline void guidedLateralPIDTuning() {
 
             // Show sub-test result
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 104,
+            uiPrint(TEXT_SMALL, 5, 108,
                 "Test %d/%d done.  err=%.1f\"  drift=%.1f\"",
                 t + 1, NUM_TESTS, fwdErr, lateralDrift);
             
@@ -783,18 +783,18 @@ inline void guidedLateralPIDTuning() {
     // ─── INITIAL COUNTDOWN ──────────────────────────────────────────
     pros::screen::erase();
     pros::screen::set_pen(0x44CC44);
-    pros::screen::print(TEXT_MEDIUM, 5, 5, "=== LATERAL (DRIVING) PID TUNING ===");
+    uiPrint(TEXT_MEDIUM, 5, 5, "=== LATERAL (DRIVING) PID TUNING ===");
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_SMALL, 5, 28, "This tool helps the robot drive straighter & stop accurately.");
-    pros::screen::print(TEXT_SMALL, 5, 43, "HOW IT WORKS:");
-    pros::screen::print(TEXT_SMALL, 5, 56, "  1. Place robot on FLAT ground, MARK spot with tape");
-    pros::screen::print(TEXT_SMALL, 5, 69, "  2. Make sure 80+ inches of CLEAR SPACE ahead");
-    pros::screen::print(TEXT_SMALL, 5, 82, "  3. Robot runs 8 different drive tests (12\"-72\")");
-    pros::screen::print(TEXT_SMALL, 5, 95, "  4. WATCH each test - did it stop at the right spot?");
-    pros::screen::print(TEXT_SMALL, 5, 108, "  5. After all 8 tests, tap the OVERALL best match");
-    pros::screen::print(TEXT_SMALL, 5, 121, "  6. Between each test, PICK UP robot & put it back");
+    uiPrint(TEXT_SMALL, 5, 28, "This tool helps the robot drive straighter & stop accurately.");
+    uiPrint(TEXT_SMALL, 5, 43, "HOW IT WORKS:");
+    uiPrint(TEXT_SMALL, 5, 58, "  1. Place robot on FLAT ground, MARK spot with tape");
+    uiPrint(TEXT_SMALL, 5, 73, "  2. Make sure 80+ inches of CLEAR SPACE ahead");
+    uiPrint(TEXT_SMALL, 5, 88, "  3. Robot runs 8 different drive tests (12\"-72\")");
+    uiPrint(TEXT_SMALL, 5, 103, "  4. WATCH each test - did it stop at the right spot?");
+    uiPrint(TEXT_SMALL, 5, 118, "  5. After all 8 tests, tap the OVERALL best match");
+    uiPrint(TEXT_SMALL, 5, 133, "  6. Between each test, PICK UP robot & put it back");
     pros::screen::set_pen(0xFFFF00);
-    pros::screen::print(TEXT_SMALL, 5, 136, "  Hands OFF while driving! SKIP (or X) stops the robot.");
+    uiPrint(TEXT_SMALL, 5, 148, "  Hands OFF while driving! SKIP (or X) stops the robot.");
     controller.print(0, 0, "Lateral PID Tune");
 
     // READY button with controller support and highlighting
@@ -812,19 +812,15 @@ inline void guidedLateralPIDTuning() {
         // Redraw when countdown value changes (every second)
         if (countdownSec != lastCountdownSec) {
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_MEDIUM, 5, 160, "Starting in %d s — tap READY  ", countdownSec);
+            uiPrint(TEXT_MEDIUM, 5, 168, "Starting in %d s - tap READY  ", countdownSec);
             drawButton(btnReadyLateral);
             
-            // Highlight READY button with thick white border
-            pros::screen::set_pen(0xFFFFFF);
-            for (int i = 0; i < 5; i++) {
-                pros::screen::draw_rect(btnReadyLateral.x0 - 5 + i, btnReadyLateral.y0 - 5 + i,
-                                       btnReadyLateral.x1 + 5 - i, btnReadyLateral.y1 + 5 - i);
-            }
+            // Highlight READY button with a white border
+            drawButtonHighlight(btnReadyLateral);
             
             // Help text
             pros::screen::set_pen(0x888888);
-            pros::screen::print(TEXT_SMALL, 5, 180, "A=Ready");
+            uiPrint(TEXT_SMALL, 5, 190, "A=Ready");
             
             lastCountdownSec = countdownSec;
         }
@@ -880,227 +876,32 @@ inline void guidedLateralPIDTuning() {
             if (screenDirty) {
                 pros::screen::erase();
                 pros::screen::set_pen(0xFFFF00);
-                pros::screen::print(TEXT_MEDIUM, 5, 5, "=== LATERAL PID INPUT ===");
+                uiPrint(TEXT_MEDIUM, 5, 5, "=== LATERAL PID INPUT ===");
                 pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 23, "Set kP and kD for this session:");
+                uiPrint(TEXT_SMALL, 5, 26, "Set kP and kD for this session:");
                 pros::screen::set_pen(0x44CCFF);
-                pros::screen::print(TEXT_SMALL, 5, 38, "kP = %.2f", workingKP);
+                uiPrint(TEXT_SMALL, 5, 41, "kP = %.2f", workingKP);
                 pros::screen::set_pen(0xFFCC44);
-                pros::screen::print(TEXT_SMALL, 5, 52, "kD = %.2f", workingKD);
+                uiPrint(TEXT_SMALL, 5, 56, "kD = %.2f", workingKD);
                 
                 drawButton(btnEditKP);
                 drawButton(btnEditKD);
                 drawButton(btnConfirm);
                 drawButton(btnCancel);
                 
-                // Highlight selected button with thick white border
-                uint32_t highlightColor = 0xFFFFFF;
+                // Highlight selected button with a white border
                 if (selectedRow == 0 && selectedCol == 0) {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnEditKP.x0 - 5 + i, btnEditKP.y0 - 5 + i, 
-                                               btnEditKP.x1 + 5 - i, btnEditKP.y1 + 5 - i);
-                    }
+                    drawButtonHighlight(btnEditKP);
                 } else if (selectedRow == 0 && selectedCol == 1) {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnEditKD.x0 - 5 + i, btnEditKD.y0 - 5 + i, 
-                                               btnEditKD.x1 + 5 - i, btnEditKD.y1 + 5 - i);
-                    }
+                    drawButtonHighlight(btnEditKD);
                 } else if (selectedRow == 1 && selectedCol == 0) {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnConfirm.x0 - 5 + i, btnConfirm.y0 - 5 + i, 
-                                               btnConfirm.x1 + 5 - i, btnConfirm.y1 + 5 - i);
-                    }
+                    drawButtonHighlight(btnConfirm);
                 } else {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnCancel.x0 - 5 + i, btnCancel.y0 - 5 + i, 
-                                               btnCancel.x1 + 5 - i, btnCancel.y1 + 5 - i);
-                    }
+                    drawButtonHighlight(btnCancel);
                 }
                 
                 pros::screen::set_pen(0xAAAAAA);
-                pros::screen::print(TEXT_SMALL, 5, 165, "U/D/L/R=Navigate | A=Edit | X=Skip | B=Back");
-                
-                screenDirty = false;
-            }
-            
-            controller.print(0, 0, "Lateral PID Input");
-            controller.print(1, 0, "[%d,%d] A=Edit X=Skip B=Back", selectedRow, selectedCol);
-            
-            uint32_t now = pros::millis();
-            if (now - lastNavTime > 120) {
-                if (controller.get_digital(DIGITAL_UP)) {
-                    if (selectedRow != 0) {
-                        selectedRow = 0;
-                        screenDirty = true;
-                    }
-                    lastNavTime = now;
-                } else if (controller.get_digital(DIGITAL_DOWN)) {
-                    if (selectedRow != 1) {
-                        selectedRow = 1;
-                        screenDirty = true;
-                    }
-                    lastNavTime = now;
-                } else if (controller.get_digital(DIGITAL_LEFT)) {
-                    if (selectedCol != 0) {
-                        selectedCol = 0;
-                        screenDirty = true;
-                    }
-                    lastNavTime = now;
-                } else if (controller.get_digital(DIGITAL_RIGHT)) {
-                    if (selectedCol != 1) {
-                        selectedCol = 1;
-                        screenDirty = true;
-                    }
-                    lastNavTime = now;
-                }
-            }
-            
-            if (controller.get_digital_new_press(DIGITAL_A)) {
-                if (selectedRow == 0 && selectedCol == 0) {
-                    if (inputDecimal("Lateral kP", 0.5, 10.0, workingKP)) {
-                        // Return to menu - user selects next field
-                        char msg[256];
-                        snprintf(msg, sizeof(msg),
-                                 "kP updated: %.2f",
-                                 workingKP);
-                        logEvent("INPUT_CONFIRMED", 0, workingKP, workingKD, 0, 0, 0, 0, msg);
-                    }
-                    pros::delay(500);
-                    screenDirty = true;
-                } else if (selectedRow == 0 && selectedCol == 1) {
-                    if (inputDecimal("Lateral kD", 2.0, 25.0, workingKD)) {
-                        // Return to menu - user selects next field
-                        char msg[256];
-                        snprintf(msg, sizeof(msg),
-                                 "kD updated: %.2f",
-                                 workingKD);
-                        logEvent("INPUT_CONFIRMED", 0, workingKP, workingKD, 0, 0, 0, 0, msg);
-                    }
-                    pros::delay(500);
-                    screenDirty = true;
-                } else if (selectedRow == 1 && selectedCol == 0) {
-                    pidInputComplete = true;
-                    drainTouch();
-                } else if (selectedRow == 1 && selectedCol == 1) {
-                    pidInputComplete = true;
-                    drainTouch();
-                }
-            }
-            
-            if (controller.get_digital_new_press(DIGITAL_X)) {
-                pidInputComplete = true;
-                drainTouch();
-            }
-            
-            if (controller.get_digital_new_press(DIGITAL_B)) {
-                pidInputComplete = true;
-                drainTouch();
-            }
-            
-            pros::screen_touch_status_s_t t = pros::screen::touch_status();
-            if (t.touch_status == pros::E_TOUCH_PRESSED) {
-                UIButton btnEditKP = {10, 75, 230, 110, 0x44CCFF, "EDIT", "kP"};
-                UIButton btnEditKD = {250, 75, 470, 110, 0xFFCC44, "EDIT", "kD"};
-                UIButton btnConfirm = {10, 120, 230, 155, 0x44CC44, "START", "TUNING"};
-                UIButton btnCancel = {250, 120, 470, 155, 0xFF4444, "SKIP/USE", "DEFAULTS"};
-                
-                if (t.x >= btnEditKP.x0 && t.x <= btnEditKP.x1 && t.y >= btnEditKP.y0 && t.y <= btnEditKP.y1) {
-                    if (inputDecimal("Lateral kP", 0.5, 10.0, workingKP)) {
-                        // Return to menu - user selects next field
-                        char msg[256];
-                        snprintf(msg, sizeof(msg),
-                                 "kP updated: %.2f",
-                                 workingKP);
-                        logEvent("INPUT_CONFIRMED", 0, workingKP, workingKD, 0, 0, 0, 0, msg);
-                    }
-                    screenDirty = true;
-                } else if (t.x >= btnEditKD.x0 && t.x <= btnEditKD.x1 && t.y >= btnEditKD.y0 && t.y <= btnEditKD.y1) {
-                    if (inputDecimal("Lateral kD", 2.0, 25.0, workingKD)) {
-                        // Return to menu - user selects next field
-                        char msg[256];
-                        snprintf(msg, sizeof(msg),
-                                 "kD updated: %.2f",
-                                 workingKD);
-                        logEvent("INPUT_CONFIRMED", 0, workingKP, workingKD, 0, 0, 0, 0, msg);
-                    }
-                    screenDirty = true;
-                } else if (t.x >= btnConfirm.x0 && t.x <= btnConfirm.x1 && t.y >= btnConfirm.y0 && t.y <= btnConfirm.y1) {
-                    pidInputComplete = true;
-                    drainTouch();
-                } else if (t.x >= btnCancel.x0 && t.x <= btnCancel.x1 && t.y >= btnCancel.y0 && t.y <= btnCancel.y1) {
-                    pidInputComplete = true;
-                    drainTouch();
-                }
-            }
-            
-            pros::delay(30);
-        }
-    }
-
-    // ─── INTERACTIVE PID VALUE INPUT ────────────────────────────────
-    // Allow user to set custom kP/kD values for this tuning session
-    {
-        int selectedRow = 0, selectedCol = 0;
-        uint32_t lastNavTime = 0;
-        bool pidInputComplete = false;
-        bool screenDirty = true;
-        
-        while (!pidInputComplete) {
-            UIButton btnEditKP = {10, 75, 230, 110, 0x44CCFF, "EDIT", "kP"};
-            UIButton btnEditKD = {250, 75, 470, 110, 0xFFCC44, "EDIT", "kD"};
-            UIButton btnConfirm = {10, 120, 230, 155, 0x44CC44, "START", "TUNING"};
-            UIButton btnCancel = {250, 120, 470, 155, 0xFF4444, "SKIP/USE", "DEFAULTS"};
-            
-            if (screenDirty) {
-                pros::screen::erase();
-                pros::screen::set_pen(0xFFFF00);
-                pros::screen::print(TEXT_MEDIUM, 5, 5, "=== LATERAL PID INPUT ===");
-                pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 23, "Set kP and kD for this session:");
-                pros::screen::set_pen(0x44CCFF);
-                pros::screen::print(TEXT_SMALL, 5, 38, "kP = %.2f", workingKP);
-                pros::screen::set_pen(0xFFCC44);
-                pros::screen::print(TEXT_SMALL, 5, 52, "kD = %.2f", workingKD);
-                
-                drawButton(btnEditKP);
-                drawButton(btnEditKD);
-                drawButton(btnConfirm);
-                drawButton(btnCancel);
-                
-                // Highlight selected button with thick white border
-                uint32_t highlightColor = 0xFFFFFF;
-                if (selectedRow == 0 && selectedCol == 0) {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnEditKP.x0 - 5 + i, btnEditKP.y0 - 5 + i, 
-                                               btnEditKP.x1 + 5 - i, btnEditKP.y1 + 5 - i);
-                    }
-                } else if (selectedRow == 0 && selectedCol == 1) {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnEditKD.x0 - 5 + i, btnEditKD.y0 - 5 + i, 
-                                               btnEditKD.x1 + 5 - i, btnEditKD.y1 + 5 - i);
-                    }
-                } else if (selectedRow == 1 && selectedCol == 0) {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnConfirm.x0 - 5 + i, btnConfirm.y0 - 5 + i, 
-                                               btnConfirm.x1 + 5 - i, btnConfirm.y1 + 5 - i);
-                    }
-                } else {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnCancel.x0 - 5 + i, btnCancel.y0 - 5 + i, 
-                                               btnCancel.x1 + 5 - i, btnCancel.y1 + 5 - i);
-                    }
-                }
-                
-                pros::screen::set_pen(0xAAAAAA);
-                pros::screen::print(TEXT_SMALL, 5, 165, "U/D/L/R=Navigate | A=Edit | X=Skip | B=Back");
+                uiPrint(TEXT_SMALL, 5, 165, "U/D/L/R=Navigate | A=Edit | X=Skip | B=Back");
                 
                 screenDirty = false;
             }
@@ -1258,15 +1059,15 @@ inline void guidedLateralPIDTuning() {
 
         pros::screen::erase();
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 5,
+        uiPrint(TEXT_MEDIUM, 5, 5,
             "Round %d/%d   kP=%.2f  kD=%.2f", round, MAX_ROUNDS, workingKP, workingKD);
-        pros::screen::print(TEXT_SMALL, 5, 30,
+        uiPrint(TEXT_SMALL, 5, 30,
             "Running all %d drive tests...", NUM_TESTS);
         pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 48,
+        uiPrint(TEXT_SMALL, 5, 48,
             "WATCH: Does it go TOO FAR? STOP SHORT? WOBBLE back & forth?");
         pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 63,
+        uiPrint(TEXT_SMALL, 5, 63,
             "You will pick a button after all tests finish.");
         controller.print(0, 0, "R%d kP%.1f kD%.1f", round, workingKP, workingKD);
         controller.print(1, 0, "8 tests...");
@@ -1314,9 +1115,9 @@ inline void guidedLateralPIDTuning() {
         // Show round summary and observation prompt
         pros::screen::erase();
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 5,
+        uiPrint(TEXT_MEDIUM, 5, 5,
             "Round %d COMPLETE   kP=%.2f  kD=%.2f", round, workingKP, workingKD);
-        pros::screen::print(TEXT_SMALL, 5, 30,
+        uiPrint(TEXT_SMALL, 5, 30,
             "%d of %d tests run. Avg err: %.1f\"  Max err: %.1f\"  Drift: %.1f\"",
             measuredTests, NUM_TESTS, roundAvgErr, roundMaxErr, lastRoundDrift);
         
@@ -1332,31 +1133,27 @@ inline void guidedLateralPIDTuning() {
         
         if (meetsStability) {
             pros::screen::set_pen(0x44CC44);
-            pros::screen::print(TEXT_SMALL, 5, 48,
-                "✓ STABLE: Tuning complete, values acceptable");
+            uiPrint(TEXT_SMALL, 5, 48,
+                "STABLE: Tuning complete, values acceptable");
         } else {
             pros::screen::set_pen(0xFF8844);
-            pros::screen::print(TEXT_SMALL, 5, 48,
-                "⟳ AUTO-TUNING: System will continue to optimize (Round %d/%d)", round, MAX_ROUNDS);
+            uiPrint(TEXT_SMALL, 5, 48,
+                "AUTO-TUNING: will keep improving (round %d of %d)", round, MAX_ROUNDS);
         }
 
         if (round >= 2) {
             double prevAvg = avgErrHistory[round - 2];
             bool better = roundAvgErr < prevAvg;
             pros::screen::set_pen(better ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-            pros::screen::print(TEXT_SMALL, 5, 66,
+            uiPrint(TEXT_SMALL, 5, 66,
                 "Trend: %.1f\" -> %.1f\"  %s", prevAvg, roundAvgErr,
                 better ? "IMPROVING" : "WORSENING");
         }
 
-        pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 84, "ACROSS ALL 8 TESTS, WHAT DID YOU SEE MOST?");
-        pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 100, "OVER=past target | UNDER=short | OSCIL=wobble/back-forth");
         if (roundOscillationTests > 0) {
             pros::screen::set_pen(0xFF8800);
-            pros::screen::print(TEXT_SMALL, 5, 115,
-                "** Trajectory detected oscillation in %d/%d tests **",
+            uiPrint(TEXT_SMALL, 5, 115,
+                "Wobble (oscillation) detected in %d of %d tests",
                 roundOscillationTests, NUM_TESTS);
         }
 
@@ -1381,11 +1178,10 @@ inline void guidedLateralPIDTuning() {
                  0, 0, roundAvgErr, voteSummary);
 
         pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 84,
-            "Position analysis: %s  (%s)", autoLabel, voteSummary);
+        uiPrint(TEXT_SMALL, 5, 84, "Position analysis: %s", autoLabel);
         pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 100,
-            "Auto-applying in 15s. Controller: U/D/L/R to navigate, A to select, X=auto, B=skip");
+        uiPrint(TEXT_SMALL, 5, 100, "Tests: over %d, under %d, osc %d, slow %d, aggro %d, good %d",
+            voteCounts[0], voteCounts[1], voteCounts[2], voteCounts[3], voteCounts[4], voteCounts[5]);
         drawButtonArray(buttons, NUM_BUTTONS);
 
         // Highlight the auto-selected button with thick yellow border
@@ -1410,61 +1206,29 @@ inline void guidedLateralPIDTuning() {
         uint32_t lastNavTime = 0;
         int choice = -1;
         bool screenDirty = false;  // Start as false - we'll draw screen once in the loop
-        bool countdownScreenDrawn = false;  // Track if countdown screen has been initialized
         
         for (int sec = 15; sec > 0 && choice == -1; sec--) {
             controller.print(0, 0, "R%d [%d,%d] %s", round, selectedRow, selectedCol, autoLabel);
             controller.print(1, 0, "U/D/L/R=Nav A=Sel X=Auto B=Skip");
             
             for (int tick = 0; tick < 20 && choice == -1; tick++) {
-                // ─── SCREEN REDRAW (only once at start of countdown loop) ───
-                // NOTE: Do NOT erase screen here - it would clear the header text (y=5,30)
-                // The header text was already drawn before the countdown loop started
-                if (!countdownScreenDrawn) {
-                    pros::screen::set_pen(0xFFFFFF);
-                    pros::screen::print(TEXT_SMALL, 5, 84,
-                        "Position analysis: %s  (%s)", autoLabel, voteSummary);
-                    pros::screen::set_pen(0xAAAAAA);
-                    pros::screen::print(TEXT_SMALL, 5, 100,
-                        "Auto-applying in 15s. Tap a button to override:");
-                    drawButtonArray(buttons, NUM_BUTTONS);
-                    countdownScreenDrawn = true;
-                }
-                
                 // Update countdown text every second (tick == 0)
                 // OR when user navigates (screenDirty = true) - clear old border and redraw
                 if (tick == 0 || screenDirty) {
-                    // When navigation changes selection, clear old border area and redraw buttons
-                    // IMPORTANT: The white selection border extends 5 pixels outside the button bounds
-                    // Simply calling drawButtonArray() may not clear this outer border area
-                    // So we explicitly fill that region with black before redrawing buttons
+                    // Drawing the buttons again removes the old selection border
                     if (screenDirty) {
-                        // Step 1: Clear the outer border region around ALL buttons
-                        for (int b = 0; b < NUM_BUTTONS; b++) {
-                            UIButton& btn = buttons[b];
-                            // Fill 10 pixels outside each button to ensure border is fully cleared
-                            pros::screen::set_pen(0x000000);
-                            pros::screen::fill_rect(btn.x0 - 10, btn.y0 - 10, 
-                                                    btn.x1 + 10, btn.y1 + 10);
-                        }
-                        // Step 2: Redraw all buttons (this should cover the button area)
                         drawButtonArray(buttons, NUM_BUTTONS);
                     }
                     
                     pros::screen::set_pen(0xFFFFFF);
-                    pros::screen::print(TEXT_SMALL, 5, 115,
-                        "Applying: %s in %2d s...    ", autoLabel, sec);
+                    uiPrint(TEXT_SMALL, 5, 131,
+                        "Applying: %s in %2d s. Tap another to change.", autoLabel, sec);
                     
-                    // Step 3: Draw NEW selection border around currently selected button
-                    // This should NOT have any ghost borders from previous selections
+                    // Mark the selected button
                     int btnIdx = (selectedRow == 0) ? selectedCol : (3 + selectedCol);
                     if (btnIdx < NUM_BUTTONS) {
                         UIButton& sel = buttons[btnIdx];
-                        pros::screen::set_pen(0xFFFFFF);
-                        for (int i = 0; i < 5; i++) {
-                            pros::screen::draw_rect(sel.x0 - 5 + i, sel.y0 - 5 + i, 
-                                                   sel.x1 + 5 - i, sel.y1 + 5 - i);
-                        }
+                        drawButtonHighlight(sel);
                     }
                     screenDirty = false;
                 }
@@ -2084,27 +1848,31 @@ inline void guidedLateralPIDTuning() {
         if (!done) {
             pros::screen::erase();
             pros::screen::set_pen(0x44CC44);
-            pros::screen::print(TEXT_MEDIUM, 5, 3, "=== PICK UP ROBOT & RESET ===");
+            uiPrint(TEXT_MEDIUM, 5, 3, "=== PICK UP ROBOT & RESET ===");
 
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 24, "You chose: %s%s",
+            uiPrint(TEXT_SMALL, 5, 26, "You chose: %s%s",
                                 choiceNames[choice], escalated ? " (ESCALATED)" : "");
-            pros::screen::print(TEXT_SMALL, 5, 39, "Adjustment: %s", actionMsg);
-            pros::screen::print(TEXT_SMALL, 5, 54, "New values: kP=%.2f  kD=%.2f",
+            {
+                char adjustment[160];
+                snprintf(adjustment, sizeof(adjustment), "Adjustment: %s", actionMsg);
+                uiPrintWrapped(5, 41, adjustment);  // up to two rows
+            }
+            uiPrint(TEXT_SMALL, 5, 71, "New values: kP=%.2f  kD=%.2f",
                                 workingKP, workingKD);
 
             // Show adjustment history
             pros::screen::set_pen(0xAAAAAA);
             {
                 char histLine[80] = "History: ";
-                for (int r = 0; r < round && r < 8; r++) {
-                    char token[12];
+                for (int r = std::max(0, round - 3); r < round; r++) {  // last 3 fit on one row
+                    char token[20];
                     snprintf(token, sizeof(token), "%s%s ",
                              r == round - 1 ? ">" : "",
                              choiceNames[choiceHistory[r]]);
                     strncat(histLine, token, sizeof(histLine) - strlen(histLine) - 1);
                 }
-                pros::screen::print(TEXT_SMALL, 5, 70, "%s", histLine);
+                uiPrint(TEXT_SMALL, 5, 86, "%s", histLine);
             }
 
             if (round >= 2) {
@@ -2112,27 +1880,21 @@ inline void guidedLateralPIDTuning() {
                 double currAvg = avgErrHistory[round - 1];
                 bool better = currAvg < prevAvg;
                 pros::screen::set_pen(better ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-                pros::screen::print(TEXT_SMALL, 5, 85,
+                uiPrint(TEXT_SMALL, 5, 101,
                     "  Error trend: %.1f\" -> %.1f\"  %s",
                     prevAvg, currAvg, better ? "IMPROVING" : "WORSENING");
             }
 
             // Clear, bold repositioning instructions
             pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_SMALL, 5, 90, ">>> BEFORE NEXT ROUND (8 tests with kP=%.2f kD=%.2f):",
+            uiPrint(TEXT_SMALL, 5, 116, ">>> BEFORE NEXT ROUND (8 tests with kP=%.2f kD=%.2f):",
                                 workingKP, workingKD);
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 105,
-                "  1. PICK UP the robot");
-            pros::screen::print(TEXT_SMALL, 5, 118,
-                "  2. Place it back on your TAPE MARK");
-            pros::screen::print(TEXT_SMALL, 5, 131,
-                "  3. Point it STRAIGHT ahead (same direction!)");
-            pros::screen::print(TEXT_SMALL, 5, 144,
-                "  4. Set it down gently, HANDS OFF");
+            uiPrint(TEXT_SMALL, 5, 131, "  1. PICK UP the robot   2. Place it on your TAPE MARK");
+            uiPrint(TEXT_SMALL, 5, 146, "  3. Point it STRAIGHT ahead   4. HANDS OFF");
             controller.print(0, 0, "kP%.2f kD%.2f", workingKP, workingKD);
 
-            skipFirstTest = waitReadyOrSkip(165, "Next round", 60);
+            skipFirstTest = waitReadyOrSkip(172, "Next round", 60);
         }
     }
 
@@ -2330,18 +2092,18 @@ inline void guidedLateralPIDTuning() {
     pros::screen::erase();
     if (exited) {
         pros::screen::set_pen(0xFF8800);
-        pros::screen::print(TEXT_MEDIUM, 5, 5, "=== LATERAL PID TUNING EXITED ===");
+        uiPrint(TEXT_MEDIUM, 5, 5, "=== LATERAL PID TUNING EXITED ===");
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_SMALL, 5, 30, "Original values RESTORED: kP=%.2f  kD=%.2f",
+        uiPrint(TEXT_SMALL, 5, 30, "Original values RESTORED: kP=%.2f  kD=%.2f",
                             workingKP, workingKD);
     } else {
         pros::screen::set_pen(0x44CC44);
-        pros::screen::print(TEXT_MEDIUM, 5, 5, "=== LATERAL PID TUNING COMPLETE ===");
+        uiPrint(TEXT_MEDIUM, 5, 5, "=== LATERAL PID TUNING COMPLETE ===");
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 30, "FINAL: kP = %.2f   kD = %.2f", workingKP, workingKD);
+        uiPrint(TEXT_MEDIUM, 5, 30, "FINAL: kP = %.2f   kD = %.2f", workingKP, workingKD);
     }
-    pros::screen::print(TEXT_SMALL, 5, 55, "Started: kP=%.2f kD=%.2f", startKP, startKD);
-    pros::screen::print(TEXT_SMALL, 5, 70,
+    uiPrint(TEXT_SMALL, 5, 55, "Started: kP=%.2f kD=%.2f", startKP, startKD);
+    uiPrint(TEXT_SMALL, 5, 70,
         "Rounds: %d | Over:%d Under:%d Osc:%d Slow:%d Aggro:%d",
         totalRounds, choiceCounts[0], choiceCounts[1], choiceCounts[2],
         choiceCounts[3], choiceCounts[4]);
@@ -2353,46 +2115,46 @@ inline void guidedLateralPIDTuning() {
         
         if (usedBestRound) {
             pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_SMALL, 5, 88,
+            uiPrint(TEXT_SMALL, 5, 88,
                 "Not accepted: using BEST round %d (err=%.2f\")",
                 bestRoundFound, bestErrorFound);
         } else if (bestToCurrent > 0.1) {
             // Current is significantly worse than best round
             pros::screen::set_pen(0xFF6600);  // Orange warning
-            pros::screen::print(TEXT_SMALL, 5, 88,
+            uiPrint(TEXT_SMALL, 5, 88,
                 "BEST: Round %d (kP=%.2f kD=%.2f err=%.2f\")",
                 bestRoundFound, bestKPFound, bestKDFound, bestErrorFound);
-            pros::screen::print(TEXT_SMALL, 5, 103,
+            uiPrint(TEXT_SMALL, 5, 103,
                 "WARNING: Current %.2f\" worse (+%.2f\")",
                 lastErr, bestToCurrent);
         } else if (totalRounds >= 2) {
             // Show comparison of best vs current
             pros::screen::set_pen(0x44CC44);  // Green
-            pros::screen::print(TEXT_SMALL, 5, 88,
+            uiPrint(TEXT_SMALL, 5, 88,
                 "BEST R%d (kP=%.2f kD=%.2f err=%.2f\") | Current R%d (%.2f\")",
                 bestRoundFound, bestKPFound, bestKDFound, bestErrorFound,
                 totalRounds, lastErr);
         } else {
             // Only 1 round, show best = current
             pros::screen::set_pen(0x44CC44);
-            pros::screen::print(TEXT_SMALL, 5, 88,
+            uiPrint(TEXT_SMALL, 5, 88,
                 "BEST: Round %d (kP=%.2f kD=%.2f err=%.2f\")",
                 bestRoundFound, bestKPFound, bestKDFound, bestErrorFound);
         }
     }
 
     pros::screen::set_pen(0xFFFF00);
-    pros::screen::print(TEXT_SMALL, 5, 108,
+    uiPrint(TEXT_SMALL, 5, 120,
         "kD/kP ratio: %.1f  %s", workingKD / workingKP,
         (workingKD / workingKP > 1.5 && workingKD / workingKP < 5.0) ? "(healthy)" : "(check log)");
 
     pros::screen::set_pen(0xFFFFFF);
     if (!exited) {
-        pros::screen::print(TEXT_SMALL, 5, 130,
+        uiPrint(TEXT_SMALL, 5, 138,
             "UPDATE drive.cpp lateral_controller with these values!");
     }
-    pros::screen::print(TEXT_SMALL, 5, 148, "Full log: %s", mainLogFilename);
-    pros::screen::print(TEXT_SMALL, 5, 166, "Values active in RAM until power cycle.");
+    uiPrint(TEXT_SMALL, 5, 156, "Full log: %s", mainLogFilename);
+    uiPrint(TEXT_SMALL, 5, 174, "Values active in RAM until power cycle.");
 
     controller.print(0, 0, "%s kP%.2f kD%.2f", exited ? "EXIT" : "DONE", workingKP, workingKD);
     controller.print(1, 0, exited ? "Values restored" : "Update drive.cpp!");
