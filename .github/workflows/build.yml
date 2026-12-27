@@ -30,6 +30,9 @@ jobs:
       - name: Test the push check logic
         run: g++ -std=c++17 -Iinclude tests/odom_health_test.cpp -o /tmp/odom_health_test && /tmp/odom_health_test
 
+      - name: Check every brain screen for layout problems
+        run: make -C tools/brain-preview shots
+
       - name: Compile
         run: make -j4
 
@@ -40,6 +43,11 @@ jobs:
         with:
           name: PIDTestSuite
           path: PIDTestSuite@*.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brain-screens
+          path: tools/brain-preview/build/shots
 
       # Pushing a tag such as v0.1.0 publishes that version for other teams.
       - name: Release
