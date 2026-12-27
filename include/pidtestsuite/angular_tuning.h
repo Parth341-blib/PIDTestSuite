@@ -285,8 +285,7 @@ inline void guidedAngularPIDTuning() {
 
             uint32_t tAfter = (finishedAt != 0) ? finishedAt : pros::millis();
             lemlib::Pose p = chassis.getPose();
-            double err = std::fabs(p.theta - targets[s]);
-            if (err > 180) err = 360 - err;
+            double err = std::fabs(std::remainder(p.theta - targets[s], 360.0));
             errors[s] = err;
 
             uint32_t elapsed = tAfter - tBefore;
