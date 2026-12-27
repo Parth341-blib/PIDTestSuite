@@ -234,6 +234,22 @@ inline void guidedLateralPIDTuning() {
         return true;  // All buckets passed
     };
     
+    // Where the moves ended this round, and how many tests oscillated.
+    // Filled in by runDriveRound, read by the classifier below.
+    int roundShortMoves = 0;        // moves that ended >0.5" short of the target
+    int roundLongMoves = 0;         // moves that ended >0.5" past the target
+    int roundOscillationTests = 0;  // how many tests showed oscillation this round
+
+    // When the error is too high, use what the robot actually did to pick the fix.
+    // Returns `fallback` when the moves show no clear direction.
+    auto diagnoseHighError = [&](int fallback) -> int {
+        if (roundOscillationTests > 0 &&
+            roundOscillationTests >= std::max(roundShortMoves, roundLongMoves)) return 2;  // OSCILLATES
+        if (roundShortMoves > roundLongMoves) return 1;  // UNDERSHOOT
+        if (roundLongMoves > roundShortMoves) return 0;  // OVERSHOOT
+        return fallback;
+    };
+
     // Hybrid classification: Weighted error magnitude + distance stratification
     auto classifyRoundHybrid = [&](int round, double roundAvgErr, double roundMaxErr,
                                    const std::vector<double>& allTestErrors,
@@ -262,11 +278,11 @@ inline void guidedLateralPIDTuning() {
         if (roundMaxErr > 5.0) {
             char vetoMsg[80];
             snprintf(vetoMsg, sizeof(vetoMsg),
-                     "MAX_ERROR_VETO: %.2f\" exceeds 5.0\" limit → OSCILLATES",
-                     roundMaxErr);
+                     "MAX_ERROR_VETO: %.2f\" exceeds 5.0\" limit → %s",
+                     roundMaxErr, choiceNames[diagnoseHighError(2)]);
             logEvent("INSIGHT", round, workingKP, workingKD, 0,
                      0, roundMaxErr, 0, vetoMsg);
-            return 2;  // OSCILLATES
+            return diagnoseHighError(2);
         }
         
         // STEP 3: Validate all distance buckets (each must avg < threshold based on round)
@@ -274,8 +290,8 @@ inline void guidedLateralPIDTuning() {
         
         if (!allBucketsPass) {
             logEvent("INSIGHT", round, workingKP, workingKD, 0,
-                     0, 0, 0, "DISTANCE_STRATIFICATION: At least one bucket failed → OSCILLATES");
-            return 2;  // OSCILLATES
+                     0, 0, 0, "DISTANCE_STRATIFICATION: At least one bucket failed");
+            return diagnoseHighError(2);
         }
         
         // STEP 4: Interpret weighted error
@@ -290,11 +306,11 @@ inline void guidedLateralPIDTuning() {
         } else if (weightedAvgError < 1.2) {
             logEvent("INSIGHT", round, workingKP, workingKD, 0,
                      0, weightedAvgError, 0, "MODERATE: Weighted error < 1.2\", may need undershoot fix");
-            return 1;  // UNDERSHOOT (slightly high)
+            return diagnoseHighError(1);
         } else {
             logEvent("INSIGHT", round, workingKP, workingKD, 0,
                      0, weightedAvgError, 0, "HIGH: Weighted error >= 1.2\" → NEEDS_TUNING");
-            return 2;  // OSCILLATES (or general instability)
+            return diagnoseHighError(2);
         }
     };
 
@@ -302,7 +318,6 @@ inline void guidedLateralPIDTuning() {
     int testVotes[8] = {}; // per-test classification: 0=OVER 1=UNDER 2=OSCIL 3=SLOW 4=AGGRO 5=GOOD
     std::vector<double> roundTestErrors;  // Collect errors for distance stratification
     std::vector<float> roundTestDistances;  // Collect distances for weighting
-    int roundOscillationTests = 0;  // how many tests showed oscillation this round
     double roundPeakOvershoot = 0;  // max overshoot past target across all tests
     int roundOvershootTests = 0;    // how many tests had any overshoot
     int roundTimeoutTests = 0;      // how many tests timed out
@@ -311,6 +326,8 @@ inline void guidedLateralPIDTuning() {
         double totalDrift = 0, maxDrift = 0;
         int errCount = 0;
         roundOscillationTests = 0;
+        roundShortMoves = 0;
+        roundLongMoves = 0;
         roundPeakOvershoot = 0;
         roundOvershootTests = 0;
         roundTimeoutTests = 0;
@@ -414,6 +431,8 @@ inline void guidedLateralPIDTuning() {
             lemlib::Pose p = chassis.getPose();
             double fwdErr = std::fabs(p.y - test.distance);
             double lateralDrift = std::fabs(p.x);
+            if (p.y < test.distance - 0.5) roundShortMoves++;
+            else if (p.y > test.distance + 0.5) roundLongMoves++;
             uint32_t fwdTime = tAfter - tBefore;
             bool fwdTimeout = fwdTime >= (uint32_t)timeout;
 
@@ -493,6 +512,8 @@ inline void guidedLateralPIDTuning() {
                 pros::delay(1000); // extra settle time
                 lemlib::Pose p2 = chassis.getPose();
                 double returnErr = std::sqrt(p2.x * p2.x + p2.y * p2.y);
+                if (p2.y > 0.5) roundShortMoves++;       // reverse move: short means y > 0
+                else if (p2.y < -0.5) roundLongMoves++;
                 uint32_t revTime = rAfter - rBefore;
                 bool revTimedOut = revTime >= (uint32_t)revTimeout;
 
