@@ -61,15 +61,16 @@ inline void drawProgressBar(int x, int y, int w, int h, int pct, uint32_t fg, ui
     pros::screen::fill_rect(x, y, x + filled, y + h);
 }
 
-// Drain stale touch events (wait until screen is not being touched)
+// Wait until the finger is off the screen (2 s at most), so one tap is not read twice.
+// E_TOUCH_RELEASED is the normal idle state. A finger that stays down reads as
+// E_TOUCH_PRESSED first and E_TOUCH_HELD after that.
 inline void drainTouch() {
-    for (int i = 0; i < 40; i++) {
-        pros::screen_touch_status_s_t t = pros::screen::touch_status();
-        if (t.touch_status != pros::E_TOUCH_PRESSED &&
-            t.touch_status != pros::E_TOUCH_RELEASED) break;
-        pros::delay(50);
+    for (int i = 0; i < 100; i++) {
+        pros::last_touch_e_t status = pros::screen::touch_status().touch_status;
+        if (status != pros::E_TOUCH_PRESSED && status != pros::E_TOUCH_HELD) break;
+        pros::delay(20);
     }
-    pros::delay(200);
+    pros::delay(50);
 }
 
 // Drain stale controller button events (wait until all buttons released)
