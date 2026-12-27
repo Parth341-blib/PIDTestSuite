@@ -578,7 +578,8 @@ inline void validateIMU() {
 
         logEvent("TEST_RESULT", "DriveVibration", "total_drift_deg", driveDrift, testPassed[2], 2.0, "");
         logEvent("TEST_RESULT", "DriveVibration", "max_deviation_deg", maxDeviation, maxDeviation < 2.0, 2.0, "");
-        logEvent("TEST_RESULT", "DriveVibration", "distance_traveled", finalPose.y, finalPose.y > 55.0, 60.0, "");
+        logEvent("TEST_RESULT", "DriveVibration", "distance_traveled", finalPose.y,
+                 std::fabs(finalPose.y - 48.0) < 5.0, 48.0, "");
 
         char hl[80], l1[80], l2[80];
         snprintf(hl, sizeof(hl), "Drive drift: %.4f deg (threshold: <2.0)", driveDrift);
