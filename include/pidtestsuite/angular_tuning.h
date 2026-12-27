@@ -240,7 +240,14 @@ inline void guidedAngularPIDTuning() {
             uint32_t tBefore = pros::millis();
             chassis.turnToHeading(targets[s], 4000, {}, true);
 
+            // Stop once LemLib reports the turn is over, but keep sampling for
+            // another 300 ms so any coasting past the target is still seen.
+            uint32_t finishedAt = 0;
             while (pros::millis() - tBefore < 4500 && numSamples < MAX_SAMPLES) {
+                uint32_t now = pros::millis();
+                if (finishedAt == 0 && now - tBefore > 50 && !chassis.isInMotion()) finishedAt = now;
+                if (finishedAt != 0 && now - finishedAt >= 300) break;
+
                 float h = chassis.getPose().theta;
                 headingSamples[numSamples] = h;
                 
@@ -276,8 +283,7 @@ inline void guidedAngularPIDTuning() {
             }
             chassis.cancelMotion();
 
-            uint32_t tAfter = pros::millis();
-            pros::delay(300);
+            uint32_t tAfter = (finishedAt != 0) ? finishedAt : pros::millis();
             lemlib::Pose p = chassis.getPose();
             double err = std::fabs(p.theta - targets[s]);
             if (err > 180) err = 360 - err;
