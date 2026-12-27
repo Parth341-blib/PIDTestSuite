@@ -984,6 +984,7 @@ inline void guidedAngularPIDTuning() {
                 pros::delay(50);
             }
         }
+        bool userChose = (choice >= 0);  // a person picked this, not the auto-classifier
         if (choice == -1 || choice == -2) {
             // choice == -1: timeout (15s passed with no input)
             // choice == -2: X button pressed (explicit accept auto)
@@ -1039,30 +1040,15 @@ inline void guidedAngularPIDTuning() {
         bool errorWorseThanBest = errorDegradationFromBest > 0.3;  // >0.3° worse than best
         
         if (choice == 5) {  // LOOKS_GOOD selected
-            if (round == 1) {
-                // Cannot accept LOOKS_GOOD on Round 1 unless extremely stable
-                // Exception: Only if error is VERY low and NO oscillations
-                if (roundAvgErr < 0.5 && roundOvershootTurns == 0 && roundTimeoutCount < 3) {
-                    // Ultra-tight performance on first round
-                    // Still require one more validation round
-                    char insightMsg[160];
-                    snprintf(insightMsg, sizeof(insightMsg),
-                             "Excellent round 1 (%.2f° avg, no overshoots) - validating in round 2",
-                             roundAvgErr);
-                    logEvent("INSIGHT", round, workingKP, workingKD, 0, 0, 0, 0, insightMsg);
-                    // Continue to round 2 by forcing a re-evaluation
-                    done = false;
-                    choice = 4;  // Force BORDERLINE to continue tuning
-                } else {
-                    // Normal case: Need more rounds to prove convergence
-                    char insightMsg[160];
-                    snprintf(insightMsg, sizeof(insightMsg),
-                             "Round 1 looks good but require round 2 for convergence proof (err=%.2f°)",
-                             roundAvgErr);
-                    logEvent("INSIGHT", round, workingKP, workingKD, 0, 0, 0, 0, insightMsg);
-                    done = false;
-                    choice = 1;  // Force another round
-                }
+            if (userChose) {
+                done = true;  // the operator's decision is final
+            } else if (round == 1) {
+                // Auto-detected good on round 1: repeat with the SAME gains to confirm
+                char insightMsg[160];
+                snprintf(insightMsg, sizeof(insightMsg),
+                         "Round 1 looks good (err=%.2f°) - repeating with the same gains to confirm",
+                         roundAvgErr);
+                logEvent("INSIGHT", round, workingKP, workingKD, 0, 0, 0, 0, insightMsg);
             } else if (round >= 2) {
                 // TIER 3 ENHANCEMENT: Check if error degraded from best round (NEW)
                 if (errorWorseThanBest) {
@@ -1249,8 +1235,8 @@ inline void guidedAngularPIDTuning() {
                 break;
             }
             case 5:
-                done = true;
-                actionMsg = "TUNING COMPLETE - values accepted";
+                actionMsg = done ? "TUNING COMPLETE - values accepted"
+                                 : "LOOKS GOOD - repeating with the same gains to confirm";
                 break;
             case 6:
                 done = true;

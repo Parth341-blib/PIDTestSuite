@@ -1515,6 +1515,7 @@ inline void guidedLateralPIDTuning() {
                 pros::delay(50);
             }
         }
+        bool userChose = (choice >= 0);  // a person picked this, not the auto-classifier
         if (choice == -1 || choice == -2) {
             // choice == -1: timeout (15s passed with no input)
             // choice == -2: X button pressed (explicit accept auto)
@@ -1557,9 +1558,12 @@ inline void guidedLateralPIDTuning() {
         double kpAdj = latKpStep(roundAvgErr);
         double kdAdj = latKdStep(roundAvgErr);
 
+        // EXIT, or LOOKS GOOD picked by a person, is final: skip the automatic overrides below
+        bool finalChoice = (choice == 6) || (userChose && choice == 5);
+
         // ─── ERROR DEGRADATION DETECTION & RECOVERY ──────────────────
         // CRITICAL: Stop spiral by detecting when error gets worse and reversing course
-        if (round >= 2) {
+        if (round >= 2 && !finalChoice) {
             double prevRoundError = avgErrHistory[round - 2];
             double errorIncrease = roundAvgErr - prevRoundError;
             
@@ -1607,7 +1611,7 @@ inline void guidedLateralPIDTuning() {
         const double MAX_RATIO = 8.0;  // Lateral tuning should have kD ≈ 6-8x kP
         double currentRatio = (workingKP > 0.01) ? (workingKD / workingKP) : 999.0;
         
-        if (currentRatio > MAX_RATIO) {
+        if (currentRatio > MAX_RATIO && !finalChoice) {
             // Over-damped: system is sluggish
             char ratioMsg[128];
             snprintf(ratioMsg, sizeof(ratioMsg),
@@ -1647,7 +1651,7 @@ inline void guidedLateralPIDTuning() {
             consecutiveBadRounds++;
         }
         
-        if (consecutiveBadRounds >= 2 && bestRoundFound > 0) {
+        if (consecutiveBadRounds >= 2 && bestRoundFound > 0 && !finalChoice) {
             // Two consecutive degradations = stuck in wrong direction
             workingKP = bestKPFound;
             workingKD = bestKDFound;
@@ -1843,7 +1847,7 @@ inline void guidedLateralPIDTuning() {
             case 5: { // LOOKS GOOD → check stability criteria before completing
                 // Stability check: only complete if error metrics are within acceptable bounds
                 // OR if we've had 2+ consecutive rounds with maxErr under 0.8"
-                bool meetsStabilityGoal = false;
+                bool meetsStabilityGoal = userChose;  // the operator's decision is final
                 
                 // Primary goal: maxErr < 0.8" with avgErr < 0.4"
                 if (enoughTests && roundMaxErr < 0.8 && roundAvgErr < 0.4) {
