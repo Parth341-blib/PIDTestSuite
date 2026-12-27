@@ -27,7 +27,7 @@ inline void validateIMU() {
     int  testRunCount[5] = {0, 0, 0, 0, 0};
     double testValues[5] = {0, 0, 0, 0, 0};    // primary metric per test
     double testMaxDev[5] = {0, 0, 0, 0, 0};    // secondary metric
-    const char* testNames[5] = {"Static Drift", "Motor Vibration", "Drive Vibration", "360 Rotation", "3x Consistency"};
+    const char* testNames[5] = {"Static Drift", "Motor Vibration", "Drive Vibration", "Turn Accuracy", "3x Rotation"};
     // Variables that persist across re-runs
     double staticDrift = 0, motorDrift = 0, driveDrift = 0, err360 = 0, totalAccumulated = 0;
     double maxDeviation = 0;
@@ -86,8 +86,8 @@ inline void validateIMU() {
                         "TIP: Ensure robot is perfectly still on level surface. Check for air currents.",
                         "TIP: Move IMU further from motors. Check wiring for EMI shielding.",
                         "TIP: Real driving vibration corrupts heading. Check IMU mount rigidity.",
-                        "TIP: Check IMU is rigidly mounted. Loose screws cause rotation error.",
-                        "TIP: Growing error = systematic drift. May need IMU relocation or replacement."
+                        "TIP: Turns end off target. Tune the angular PID, then re-run.",
+                        "TIP: IMU disagrees with the tape line. Line up again and re-run, then check mount."
                     };
                     pros::screen::print(TEXT_SMALL, 5, 112, "%s", hints[testIdx]);
                 } else {
@@ -608,7 +608,7 @@ inline void validateIMU() {
     pros::screen::set_pen(0xFFFFFF);
     pros::screen::print(TEXT_SMALL, 5, 52, "WHAT HAPPENS:");
     pros::screen::print(TEXT_SMALL, 5, 67, "  Robot turns: 0->90->180->270->0 (PID controlled)");
-    pros::screen::print(TEXT_SMALL, 5, 82, "  Checks IMU accuracy at each 90-degree checkpoint");
+    pros::screen::print(TEXT_SMALL, 5, 82, "  Checks each turn ends on target (needs tuned PID)");
     pros::screen::print(TEXT_SMALL, 5, 100, "YOU MUST:");
     pros::screen::set_pen(0x44CC44);
     pros::screen::print(TEXT_SMALL, 5, 115, "  >> Place robot on FLAT ground");
@@ -707,14 +707,26 @@ inline void validateIMU() {
     pros::screen::set_pen(0xFFFFFF);
     pros::screen::print(TEXT_SMALL, 5, 52, "WHAT HAPPENS:");
     pros::screen::print(TEXT_SMALL, 5, 67, "  Robot spins 3 complete 360-degree rotations");
-    pros::screen::print(TEXT_SMALL, 5, 82, "  Checks if heading error accumulates over time");
+    pros::screen::print(TEXT_SMALL, 5, 82, "  Then YOU line it up again to check the IMU");
     pros::screen::print(TEXT_SMALL, 5, 100, "YOU MUST:");
     pros::screen::set_pen(0x44CC44);
     pros::screen::print(TEXT_SMALL, 5, 115, "  >> Keep area CLEAR around robot");
-    pros::screen::print(TEXT_SMALL, 5, 130, "  >> This is the LAST test");
+    pros::screen::print(TEXT_SMALL, 5, 130, "  >> Line the robot up with a TAPE LINE");
     pros::screen::print(TEXT_SMALL, 5, 145, "  >> Do NOT touch until complete");
     controller.print(0, 0, "Last test next");
-    waitReadyOrCountdown(60, "WAIT! T5");
+    // The IMU can't check itself, so a person lines the robot up with a tape line
+    // before and after the spins. Never on a timer: a missed line-up means a wrong result.
+    auto waitForPerson = [&](const char* ctrlMsg) {
+        drainTouch();
+        drawButton(btnReadyWelcome);
+        controller.print(1, 0, "%s", ctrlMsg);
+        while (!buttonHit(btnReadyWelcome) && !controller.get_digital_new_press(DIGITAL_A)) {
+            pros::delay(50);
+        }
+        drainTouch();
+        pros::delay(300);
+    };
+    waitForPerson("On line? A=Go");
 
     // ═════════════════════════════════════════════════════════════════
     // TEST 5: HEADING CONSISTENCY (3 full rotations)
@@ -767,28 +779,26 @@ inline void validateIMU() {
             drawProgressBar(5, 148, 470, 8, ((rot + 1) * 100) / 3, 0xFF44FF, 0x333333);
         }
 
-        totalAccumulated = rotationErrors[0] + rotationErrors[1] + rotationErrors[2];
-        // PASS: Accumulated error < 12° over 3 rotations (~4°/rotation average)
-        // This detects if IMU has systematic drift or calibration issues
+        pros::screen::set_pen(0xFFFF00);
+        pros::screen::print(TEXT_SMALL, 5, 162, "Line the robot up with the SAME tape line,");
+        pros::screen::print(TEXT_SMALL, 5, 177, "facing the same way. Then READY or A.");
+        controller.print(0, 0, "Line up again");
+        waitForPerson("On line? A=Done");
+
+        // The robot now really faces where it started, so any heading left is IMU error
+        totalAccumulated = std::fabs(std::remainder(imu.get_heading(), 360.0));
+        // PASS: IMU error < 12° over 3 rotations (~4°/rotation average)
         testPassed[4] = totalAccumulated < 12.0;
         testValues[4] = totalAccumulated;
-
-        // Check if error is growing (systematic drift)
-        bool growing = (rotationErrors[2] > rotationErrors[0] * 1.5);
-        if (growing) {
-            logEvent("INSIGHT", "Consistency", "growing_error", 0, false, 0,
-                     "Error growing across rotations - possible systematic drift");
-        }
 
         logEvent("TEST_RESULT", "Consistency", "accumulated_err", totalAccumulated,
                  testPassed[4], 12.0, "");
 
         char hl[80], l1[80], l2[80];
-        snprintf(hl, sizeof(hl), "Total accumulated error: %.2f deg (threshold: <12.0)", totalAccumulated);
-        snprintf(l1, sizeof(l1), "Per-rotation: R1=%.2f  R2=%.2f  R3=%.2f",
+        snprintf(hl, sizeof(hl), "IMU error vs tape line: %.2f deg (threshold: <12.0)", totalAccumulated);
+        snprintf(l1, sizeof(l1), "Turn settling: R1=%.2f  R2=%.2f  R3=%.2f",
                  rotationErrors[0], rotationErrors[1], rotationErrors[2]);
-        snprintf(l2, sizeof(l2), "Trend: %s",
-                 growing ? "ERROR GROWING (systematic drift!)" : "Stable (good)");
+        snprintf(l2, sizeof(l2), "That is about %.2f deg per full rotation", totalAccumulated / 3.0);
         rerun = showTestResult(4, testPassed[4], hl, l1, l2);
     }
 
@@ -849,16 +859,16 @@ inline void validateIMU() {
                      "IMU drifts under real driving - check mount and dampening");
         }
         if (!testPassed[3]) {
-            pros::screen::print(TEXT_SMALL, 5, recY, "  - Rotation: tighten IMU mounting screws");
+            pros::screen::print(TEXT_SMALL, 5, recY, "  - Turns: tune the angular PID");
             recY += 12;
             logEvent("RECOMMENDATION", "360Rotation", "action", err360, false, 5.0,
-                     "Check rigid mounting and screws");
+                     "Turns end off target - tune the angular PID");
         }
         if (!testPassed[4]) {
-            pros::screen::print(TEXT_SMALL, 5, recY, "  - Consistency: possible IMU hardware issue");
+            pros::screen::print(TEXT_SMALL, 5, recY, "  - 3x Rotation: re-check line-up, then IMU mount");
             recY += 12;
             logEvent("RECOMMENDATION", "Consistency", "action", totalAccumulated, false, 12.0,
-                     "Systematic drift detected - may need IMU replacement");
+                     "IMU disagrees with the tape line - check line-up, mount, then IMU");
         }
     }
 
@@ -877,7 +887,7 @@ inline void validateIMU() {
     }
     if (testPassed[0] && testPassed[1] && testPassed[2] && !testPassed[3]) {
         logEvent("INSIGHT", "CrossTest", "rotation_only_fail", 0, false, 0,
-                 "Passive tests OK but rotation fails - PID tuning or loose mount");
+                 "Passive tests OK but turns end off target - tune the angular PID");
     }
 
     // Log run count insights
