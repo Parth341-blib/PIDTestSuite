@@ -392,8 +392,9 @@ inline void guidedLateralPIDTuning() {
 
                 // Check if Y is past the target (overshoot)
                 bool overTarget = (y > test.distance + 0.3f); // 0.3" dead band
-                if (overTarget && !wasOverTarget) {
-                    overshootCount++;
+                if (overTarget) {
+                    if (!wasOverTarget) overshootCount++;
+                    // Keep updating while past the target so this is the true peak
                     float mag = y - (float)test.distance;
                     if (mag > peakOvershoot) peakOvershoot = mag;
                 }

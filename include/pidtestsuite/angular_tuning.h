@@ -253,8 +253,11 @@ inline void guidedAngularPIDTuning() {
                 if (errFromTarget < -180) errFromTarget += 360;
 
                 bool overTarget = (direction > 0) ? (errFromTarget > 1.0f) : (errFromTarget < -1.0f);
-                if (overTarget && !wasOverTarget) {
-                    overshootCount++;
+                // On a ~180 degree turn the error can wrap sign at the start; that is not overshoot
+                if (std::fabs(errFromTarget) > 90.0f) overTarget = false;
+                if (overTarget) {
+                    if (!wasOverTarget) overshootCount++;
+                    // Keep updating while past the target so this is the true peak
                     float mag = std::fabs(errFromTarget);
                     if (mag > peakOvershoot) peakOvershoot = mag;
                 }
