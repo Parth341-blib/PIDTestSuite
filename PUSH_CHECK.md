@@ -21,12 +21,13 @@ If the odom pod is loose, lifted or unplugged, every tuning result is wrong. Thi
 
 A problem stays on the screen even if the pod starts working again, because a pod that cuts out now and then also ruins tuning. After a fix, tap **RESTART** (X). Tap **DONE** (A) to leave. Results are added to `/usd/push_check.csv`.
 
-## SKIP during lateral tuning
+## SKIP during any test
 
-**SKIP** (X on the controller) shows while the robot drives and on the screens between drives. It stops the robot, leaves that drive out of the results and opens the check above. Afterwards the robot waits for **READY** and never starts by itself.
+**SKIP** (X on the controller) shows while the robot drives or turns, and on the READY screens before it moves. It works in lateral tuning, angular tuning, IMU validation and combined validation. It stops the robot, leaves that run out of the results and opens the check above. Afterwards the robot waits for **READY** and never starts by itself.
 
-- If more than half of a round is skipped, the tuner will not call the PID finished.
-- If a whole round is skipped, the tuner closes and keeps the PID you started with.
+- **Tuning:** if more than half of a round is skipped, the tuner will not call the PID finished by itself. You can still pick **LOOKS GOOD**. If a whole round is skipped, it closes and keeps the PID you started with.
+- **IMU validation:** a skipped test shows as SKIP, not FAIL. If you skip a re-run, the earlier result stays.
+- **Combined validation:** averages use only the tests that ran.
 
 ## Limits
 
