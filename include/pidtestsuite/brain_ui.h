@@ -77,6 +77,13 @@ inline int uiPrintWrapped(int x, int y, const char* text) {
     return y;
 }
 
+// One status row at the bottom of the screen while driving. It leaves the rest of the
+// screen alone, so the final PID values from the tuning menu stay readable.
+inline void drawDriveStatus(double x, double y, double theta, double leftInches) {
+    pros::screen::set_pen(0xFFFFFF);
+    uiPrint(TEXT_SMALL, 5, 223, "X:%7.2f  Y:%7.2f  T:%7.2f  Left dist:%6.1f in ", x, y, theta, leftInches);
+}
+
 // ─── BUTTONS ──────────────────────────────────────────────────────
 
 // Draw a single button. The label is centered, on two lines if the button is tall

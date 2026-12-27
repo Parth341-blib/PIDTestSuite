@@ -49,9 +49,8 @@ void opcontrol() {
 	verticalEncoder.reset();  // Reset the tracking wheel encoder
 	pros::delay(200);         // Wait for initialization
 	
+	uint32_t lastDraw = 0;
 	while (true) {
-		pros::screen::erase();
-		
 		arcade();
 		runIntake();
 		Descore();
@@ -61,36 +60,16 @@ void opcontrol() {
 		
 		lemlib::Pose current = chassis.getPose();
 		
-		//pros::screen::print(TEXT_MEDIUM, 5, 50, "X: %f Y: %f T: %f", current.x, current.y, current.theta);
-
-		pros::screen::print(TEXT_MEDIUM, 5, 50, "X: %0.2f Y: %0.2f T: %0.2f", current.x, current.y, current.theta);
-
 		controller.print(0, 0, "X: %0.2f Y: %0.2f T: %0.2f", current.x, current.y, current.theta);
 
-        lemlib::Pose p = chassis.getPose();
-
-        pros::screen::print(
-            TEXT_MEDIUM,
-            5,
-            80,
-            "Y raw: %f",
-            p.y
-		);
-    	double left_mm  = leftSensor.get();
-    	double right_mm = rightSensor.get();
-    	double left_in  = left_mm  * 0.0393701;
-    	double right_in = right_mm * 0.0393701;
-
-		pros::screen::print(
-            TEXT_MEDIUM,
-            5,
-            100,
-            "Left Distance: %f",
-            left_in
-		);
+		// Redraw 5 times a second. Clearing the whole screen every loop made it flicker.
+		if (pros::millis() - lastDraw >= 200) {
+			lastDraw = pros::millis();
+			drawDriveStatus(current.x, current.y, current.theta, leftSensor.get() * 0.0393701);
+		}
 
         pros::delay(10);
-	}// slower refresh = stable display
+	}
 	
 
 	

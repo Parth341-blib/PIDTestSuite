@@ -255,7 +255,7 @@ void playEverything() {
     std::vector<Step> menu;
     for (const char* key : {"DOWN", "DOWN", "DOWN", "UP", "DOWN", "UP", "RIGHT", "UP", "UP", "UP", "LEFT"}) menu.push_back({"MENU ===", key});
     menu.push_back({"MENU ===", "tap:EXIT"});
-    play("menu", good, menu, tuningMenu);
+    play("menu", good, menu, [] { tuningMenu(); drawDriveStatus(-12.34, 104.5, -123.45, 78.7); });
 
     for (auto& h : {std::pair<const char*, Robot>{"health-good", good}, {"health-warm", warm}, {"health-bad", bad}})
         play(h.first, h.second, {{"exit", "B", 1, 2000}}, robotHealthCheck);
