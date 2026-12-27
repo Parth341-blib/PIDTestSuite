@@ -2,6 +2,7 @@
 
 #include "pidtestsuite/common.h"
 #include "pidtestsuite/brain_ui.h"
+#include "pidtestsuite/push_check.h"
 
 // Runs the interactive IMU validation suite on the V5 brain.
 // 5 automated tests: Static Drift, Motor Vibration, Drive Vibration, 360 Rotation, 3x Consistency.
@@ -24,6 +25,7 @@ inline void validateIMU() {
 
     // Test results storage (for re-run support and final summary)
     bool testPassed[5] = {false, false, false, false, false};
+    bool testDone[5] = {false, false, false, false, false}; // has a result (false = skipped)
     int  testRunCount[5] = {0, 0, 0, 0, 0};
     double testValues[5] = {0, 0, 0, 0, 0};    // primary metric per test
     double testMaxDev[5] = {0, 0, 0, 0, 0};    // secondary metric
@@ -207,6 +209,17 @@ inline void validateIMU() {
         }
     };
 
+    // SKIP: stop, then check the odom pod by hand. A test that already has a
+    // result from an earlier run keeps it.
+    bool afterPush = false; // somebody is at the robot, so do not auto-start
+    auto skipTest = [&](int testIdx) {
+        logEvent("OPERATOR", testNames[testIdx], "skipped_to_push_check",
+                 (double)testRunCount[testIdx], true, 0,
+                 testDone[testIdx] ? "Re-run skipped, earlier result kept" : "Test skipped");
+        handPushCheck();
+        afterPush = true;
+    };
+
     logEvent("SESSION", "ALL", "session_start", 0, true, 0,
              "Interactive IMU validation session started");
 
@@ -369,6 +382,7 @@ inline void validateIMU() {
         snprintf(hl, sizeof(hl), "Total drift: %.4f deg (threshold: <0.5)", staticDrift);
         snprintf(l1, sizeof(l1), "Max deviation: %.4f deg", maxDeviation);
         snprintf(l2, sizeof(l2), "Drift rate: %.4f deg/s", staticDrift / 10.0);
+        testDone[0] = true;
         rerun = showTestResult(0, testPassed[0], hl, l1, l2);
     }
 
@@ -390,21 +404,13 @@ inline void validateIMU() {
     uiPrint(TEXT_SMALL, 5, 148, "  Keep holding until motors stop!");
     controller.print(0, 0, "HOLD ROBOT!");
     // Full-power test: never start on a timer. Someone must confirm they have the robot.
-    drainTouch();
-    drawButton(btnReadyWelcome);
-    pros::screen::set_pen(0xFFFF00);
-    uiPrint(TEXT_SMALL, 5, 175, "  Will NOT start until you tap READY or press A");
-    controller.print(1, 0, "HOLD! A=Start");
-    while (!buttonHit(btnReadyWelcome) && !controller.get_digital_new_press(DIGITAL_A)) {
-        pros::delay(50);
-    }
-    drainTouch();
-    pros::delay(300);
+    bool skip = waitReadyOrSkip(172, "Robot held", 0);
 
     // ═════════════════════════════════════════════════════════════════
     // TEST 2: MOTOR VIBRATION (5 seconds)
     // ═════════════════════════════════════════════════════════════════
-    rerun = true;
+    if (skip) skipTest(1);
+    rerun = !skip;
     while (rerun) {
         testRunCount[1]++;
         logEvent("TEST_START", "MotorVibration", "run_number", (double)testRunCount[1], true, 0,
@@ -427,11 +433,12 @@ inline void validateIMU() {
         maxDeviation = 0.0;
 
         // Spin all motors
+        SkipWatcher skipButton;
         L1.move_voltage(12000); L2.move_voltage(12000); L3.move_voltage(12000);
         R1.move_voltage(12000); R2.move_voltage(12000); R3.move_voltage(12000);
 
         for (int i = 0; i < 50; i++) {
-            pros::delay(100);
+            if (skipButton.wait(100)) break;
             double h = imu.get_heading();
             double diff = h - headingStart;
             if (diff > 180.0) diff -= 360.0;
@@ -453,6 +460,10 @@ inline void validateIMU() {
         // Stop motors
         L1.move_voltage(0); L2.move_voltage(0); L3.move_voltage(0);
         R1.move_voltage(0); R2.move_voltage(0); R3.move_voltage(0);
+        if (skipButton.pressed()) {
+            skipTest(1);
+            break;
+        }
 
         double headingEnd = imu.get_heading();
         motorDrift = headingEnd - headingStart;
@@ -470,6 +481,7 @@ inline void validateIMU() {
         snprintf(hl, sizeof(hl), "Motor drift: %.4f deg (threshold: <1.0)", motorDrift);
         snprintf(l1, sizeof(l1), "Max deviation during spin: %.4f deg", maxDeviation);
         snprintf(l2, sizeof(l2), "Drift rate under load: %.4f deg/s", motorDrift / 5.0);
+        testDone[1] = true;
         rerun = showTestResult(1, testPassed[1], hl, l1, l2);
     }
 
@@ -489,12 +501,14 @@ inline void validateIMU() {
     uiPrint(TEXT_SMALL, 5, 130, "  >> CLEAR 6+ feet straight ahead");
     uiPrint(TEXT_SMALL, 5, 145, "  >> Step back - do NOT touch during drive");
     controller.print(0, 0, "Clear 6ft ahead");
-    waitReadyOrCountdown(60, "CLEAR! T3");
+    skip = waitReadyOrSkip(172, "Test 3", afterPush ? 0 : 60);
+    afterPush = false;
 
     // ═════════════════════════════════════════════════════════════════
     // TEST 3: DRIVE VIBRATION (48" straight line)
     // ═════════════════════════════════════════════════════════════════
-    rerun = true;
+    if (skip) skipTest(2);
+    rerun = !skip;
     while (rerun) {
         testRunCount[2]++;
         logEvent("TEST_START", "DriveVibration", "run_number", (double)testRunCount[2], true, 0,
@@ -520,12 +534,13 @@ inline void validateIMU() {
         maxDeviation = 0.0;
 
         // Drive forward 48 inches asynchronously so we can sample heading
+        SkipWatcher skipButton;
         chassis.moveToPoint(0, 48, 8000, {.forwards = true}, true);
 
         // Sample heading during the drive
         int samples = 0;
         while (samples < 80) { // 8s max timeout
-            pros::delay(100);
+            if (skipButton.wait(100)) break;
             samples++;
 
             double h = imu.get_heading();
@@ -554,7 +569,10 @@ inline void validateIMU() {
         }
 
         // Ensure async motion is fully complete before proceeding
-        chassis.waitUntilDone();
+        if (skipButton.waitMotion()) {
+            skipTest(2);
+            break;
+        }
         pros::delay(300);
 
         double headingEnd = imu.get_heading();
@@ -578,6 +596,7 @@ inline void validateIMU() {
         snprintf(l1, sizeof(l1), "Max deviation during drive: %.4f deg", maxDeviation);
         snprintf(l2, sizeof(l2), "Distance traveled: %.1f\"  Final heading: %.3f",
                  finalPose.y, headingEnd);
+        testDone[2] = true;
         rerun = showTestResult(2, testPassed[2], hl, l1, l2);
 
         // If re-running, drive back to start position
@@ -586,7 +605,12 @@ inline void validateIMU() {
             pros::screen::set_pen(0xFF8800);
             uiPrint(TEXT_MEDIUM, 5, 100, "Returning to start position...");
             controller.print(0, 0, "Returning...");
-            chassis.moveToPoint(0, 0, 8000, {.forwards = false}, false);
+            SkipWatcher returnSkip;
+            chassis.moveToPoint(0, 0, 8000, {.forwards = false}, true); // async so SKIP can stop it
+            if (returnSkip.waitMotion()) {
+                skipTest(2);
+                break;
+            }
             pros::delay(500);
         }
     }
@@ -607,12 +631,14 @@ inline void validateIMU() {
     uiPrint(TEXT_SMALL, 5, 130, "  >> CLEAR the area (needs room to spin)");
     uiPrint(TEXT_SMALL, 5, 145, "  >> Step back - do NOT touch during spin");
     controller.print(0, 0, "Set robot down");
-    waitReadyOrCountdown(60, "CLEAR! T4");
+    skip = waitReadyOrSkip(172, "Test 4", afterPush ? 0 : 60);
+    afterPush = false;
 
     // ═════════════════════════════════════════════════════════════════
     // TEST 4: 360° ROTATION ACCURACY
     // ═════════════════════════════════════════════════════════════════
-    rerun = true;
+    if (skip) skipTest(3);
+    rerun = !skip;
     while (rerun) {
         testRunCount[3]++;
         logEvent("TEST_START", "360Rotation", "run_number", (double)testRunCount[3], true, 0,
@@ -636,11 +662,13 @@ inline void validateIMU() {
         float targets[4] = {90, 180, 270, 0};
         double headings[4]; double errs[4];
 
+        SkipWatcher skipButton;
         for (int s = 0; s < 4; s++) {
             uint32_t tBefore = pros::millis();
-            chassis.turnToHeading(targets[s], 2000, {}, false);
+            chassis.turnToHeading(targets[s], 2000, {}, true); // async so SKIP can stop it
+            if (skipButton.waitMotion()) break;
             uint32_t tAfter = pros::millis();
-            pros::delay(500);
+            if (skipButton.wait(500)) break;
             // Use chassis theta (PID reference frame) as primary, log raw IMU too
             lemlib::Pose cp = chassis.getPose();
             double chassisHeading = cp.theta;
@@ -668,6 +696,11 @@ inline void validateIMU() {
             controller.print(1, 0, "%d/4 done", s + 1);
         }
 
+        if (skipButton.pressed()) {
+            skipTest(3);
+            break;
+        }
+
         h90 = headings[0]; h180 = headings[1]; h270 = headings[2]; h360 = headings[3];
         err90 = errs[0]; err180 = errs[1]; err270 = errs[2]; err360 = errs[3];
 
@@ -687,6 +720,7 @@ inline void validateIMU() {
         snprintf(l1, sizeof(l1), "Waypoint errors: 90:%.1f  180:%.1f  270:%.1f  0:%.1f",
                  err90, err180, err270, err360);
         snprintf(l2, sizeof(l2), "Worst waypoint error: %.2f deg", testMaxDev[3]);
+        testDone[3] = true;
         rerun = showTestResult(3, testPassed[3], hl, l1, l2);
     }
 
@@ -718,12 +752,14 @@ inline void validateIMU() {
         drainTouch();
         pros::delay(300);
     };
-    waitForPerson("On line? A=Go");
+    skip = waitReadyOrSkip(172, "On the line", 0);
+    afterPush = false;
 
     // ═════════════════════════════════════════════════════════════════
     // TEST 5: HEADING CONSISTENCY (3 full rotations)
     // ═════════════════════════════════════════════════════════════════
-    rerun = true;
+    if (skip) skipTest(4);
+    rerun = !skip;
     while (rerun) {
         testRunCount[4]++;
         logEvent("TEST_START", "Consistency", "run_number", (double)testRunCount[4], true, 0,
@@ -743,13 +779,22 @@ inline void validateIMU() {
         imu.set_heading(0);
         pros::delay(200);
 
+        SkipWatcher skipButton;
+        // Turns, then lets the robot settle. Does nothing once SKIP was tapped.
+        auto turnAndSettle = [&](float heading, int settleMs) {
+            if (skipButton.pressed()) return;
+            chassis.turnToHeading(heading, 1500, {}, true); // async so SKIP can stop it
+            if (!skipButton.waitMotion()) skipButton.wait(settleMs);
+        };
+
         for (int rot = 0; rot < 3; rot++) {
             controller.print(1, 0, "Spin %d/3...", rot + 1);
 
-            chassis.turnToHeading(90, 1500, {}, false);  pros::delay(300);
-            chassis.turnToHeading(180, 1500, {}, false); pros::delay(300);
-            chassis.turnToHeading(270, 1500, {}, false); pros::delay(300);
-            chassis.turnToHeading(0, 1500, {}, false);   pros::delay(500);
+            turnAndSettle(90, 300);
+            turnAndSettle(180, 300);
+            turnAndSettle(270, 300);
+            turnAndSettle(0, 500);
+            if (skipButton.pressed()) break;
 
             double hEnd = imu.get_heading();
             double err = hEnd;
@@ -769,6 +814,11 @@ inline void validateIMU() {
 
             // Show progress bar for 3 rotations
             drawProgressBar(5, 148, 470, 8, ((rot + 1) * 100) / 3, 0xFF44FF, 0x333333);
+        }
+
+        if (skipButton.pressed()) {
+            skipTest(4);
+            break;
         }
 
         pros::screen::set_pen(0xFFFF00);
@@ -791,6 +841,7 @@ inline void validateIMU() {
         snprintf(l1, sizeof(l1), "Turn settling: R1=%.2f  R2=%.2f  R3=%.2f",
                  rotationErrors[0], rotationErrors[1], rotationErrors[2]);
         snprintf(l2, sizeof(l2), "That is about %.2f deg per full rotation", totalAccumulated / 3.0);
+        testDone[4] = true;
         rerun = showTestResult(4, testPassed[4], hl, l1, l2);
     }
 
@@ -799,15 +850,21 @@ inline void validateIMU() {
     // ═════════════════════════════════════════════════════════════════
     int passed = (int)testPassed[0] + (int)testPassed[1] + (int)testPassed[2] + (int)testPassed[3] + (int)testPassed[4];
 
+    int skippedTests = 0;
+    for (int i = 0; i < 5; i++) if (!testDone[i]) skippedTests++;
+    auto failed = [&](int i) { return testDone[i] && !testPassed[i]; };
+
     pros::screen::erase();
     pros::screen::set_pen(passed == 5 ? (uint32_t)0x44CC44 : (uint32_t)0xFF8800);
     uiPrint(TEXT_MEDIUM, 5, 5, "=== IMU VALIDATION: %d/5 PASSED ===", passed);
 
     // Color-coded result for each test
     for (int i = 0; i < 5; i++) {
-        pros::screen::set_pen(testPassed[i] ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
+        pros::screen::set_pen(!testDone[i] ? (uint32_t)0xAAAAAA
+                              : testPassed[i] ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
         char valStr[32];
-        if (i == 0) snprintf(valStr, sizeof(valStr), "drift=%.3f", testValues[i]);
+        if (!testDone[i]) snprintf(valStr, sizeof(valStr), "not measured");
+        else if (i == 0) snprintf(valStr, sizeof(valStr), "drift=%.3f", testValues[i]);
         else if (i == 1) snprintf(valStr, sizeof(valStr), "drift=%.3f", testValues[i]);
         else if (i == 2) snprintf(valStr, sizeof(valStr), "drift=%.3f", testValues[i]);
         else if (i == 3) snprintf(valStr, sizeof(valStr), "err=%.2f", testValues[i]);
@@ -815,7 +872,7 @@ inline void validateIMU() {
 
         uiPrint(TEXT_SMALL, 5, 28 + i * 15,
             "  %s T%d: %-18s %s  (%dx)",
-            testPassed[i] ? "PASS" : "FAIL", i + 1, testNames[i], valStr, testRunCount[i]);
+            !testDone[i] ? "SKIP" : testPassed[i] ? "PASS" : "FAIL", i + 1, testNames[i], valStr, testRunCount[i]);
     }
 
     // Overall assessment
@@ -829,34 +886,37 @@ inline void validateIMU() {
     if (passed == 5) {
         uiPrint(TEXT_SMALL, 5, recY, "IMU placement: EXCELLENT. Ready for competition.");
         logEvent("INSIGHT", "Summary", "overall", (double)passed, true, 5, "All tests passed");
+    } else if (passed + skippedTests == 5) {
+        uiPrint(TEXT_SMALL, 5, recY, "No failures, but %d of 5 tests were skipped.", skippedTests);
+        logEvent("INSIGHT", "Summary", "overall", (double)passed, true, 5, "No failures, some tests skipped");
     } else {
         uiPrint(TEXT_SMALL, 5, recY, "RECOMMENDATIONS:");
         recY += TEXT_SMALL_H;
-        if (!testPassed[0]) {
+        if (failed(0)) {
             uiPrint(TEXT_SMALL, 5, recY, "  - Static drift: check level surface, vibration isolation");
             recY += TEXT_SMALL_H;
             logEvent("RECOMMENDATION", "StaticDrift", "action", staticDrift, false, 0.5,
                      "Check mounting level and vibration isolation");
         }
-        if (!testPassed[1]) {
+        if (failed(1)) {
             uiPrint(TEXT_SMALL, 5, recY, "  - Motor EMI: relocate IMU further from motors");
             recY += TEXT_SMALL_H;
             logEvent("RECOMMENDATION", "MotorVibration", "action", motorDrift, false, 1.0,
                      "Move IMU away from drive motors or add shielding");
         }
-        if (!testPassed[2]) {
+        if (failed(2)) {
             uiPrint(TEXT_SMALL, 5, recY, "  - Drive vibration: improve IMU mount rigidity");
             recY += TEXT_SMALL_H;
             logEvent("RECOMMENDATION", "DriveVibration", "action", driveDrift, false, 2.0,
                      "IMU drifts under real driving - check mount and dampening");
         }
-        if (!testPassed[3]) {
+        if (failed(3)) {
             uiPrint(TEXT_SMALL, 5, recY, "  - Turns: tune the angular PID");
             recY += TEXT_SMALL_H;
             logEvent("RECOMMENDATION", "360Rotation", "action", err360, false, 5.0,
                      "Turns end off target - tune the angular PID");
         }
-        if (!testPassed[4]) {
+        if (failed(4)) {
             uiPrint(TEXT_SMALL, 5, recY, "  - 3x Rotation: re-check line-up, then IMU mount");
             recY += TEXT_SMALL_H;
             logEvent("RECOMMENDATION", "Consistency", "action", totalAccumulated, false, 12.0,
@@ -865,19 +925,19 @@ inline void validateIMU() {
     }
 
     // Cross-test insights
-    if (!testPassed[0] && !testPassed[1]) {
+    if (failed(0) && failed(1)) {
         logEvent("INSIGHT", "CrossTest", "static_and_motor_fail", 0, false, 0,
                  "Both static and motor tests failed - IMU likely badly positioned");
     }
-    if (testPassed[0] && !testPassed[1]) {
+    if (testPassed[0] && failed(1)) {
         logEvent("INSIGHT", "CrossTest", "motor_only_fail", 0, false, 0,
                  "Static OK but motor fails - EMI interference likely cause");
     }
-    if (testPassed[1] && !testPassed[2]) {
+    if (testPassed[1] && failed(2)) {
         logEvent("INSIGHT", "CrossTest", "drive_vibration_fail", 0, false, 0,
                  "Motor EMI OK but drive fails - real vibration from ground contact affects IMU");
     }
-    if (testPassed[0] && testPassed[1] && testPassed[2] && !testPassed[3]) {
+    if (testPassed[0] && testPassed[1] && testPassed[2] && failed(3)) {
         logEvent("INSIGHT", "CrossTest", "rotation_only_fail", 0, false, 0,
                  "Passive tests OK but turns end off target - tune the angular PID");
     }

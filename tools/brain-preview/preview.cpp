@@ -300,6 +300,10 @@ void playEverything() {
     play("angular-skip", good, {{"READY", "tap:READY", 1, 2500}, {"PID INPUT", "tap:START"}, {"Running:", "X", 1, 100},
                                 {"HAND-PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
                                 {"READY", "tap:READY", 99, 2500}, {"Applying", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
+    play("imu-skip", good, {{"HAND-PUSH", "tap:DONE", 99, 2500},
+                            {"HOLD ROBOT! Motors", "X", 1, 1500}, {"robot up with the SAME", "tap:READY", 1, 2500},
+                            {"PREPARE FOR TEST 4", "tap:SKIP", 1, 2500}, {"READY", "tap:READY", 99, 2500},
+                            {"RE-RUN", "tap:NEXT", 99}}, validateIMU);
     play("lateral-exit", good, {{"READY", "tap:READY", 99, 2500}, {"PID INPUT", "tap:START"},
                                 {"Applying", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
 }
