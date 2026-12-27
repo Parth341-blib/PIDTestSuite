@@ -151,10 +151,10 @@ inline PodVerdict handPushCheck() {
 
     pros::screen::erase();
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_MEDIUM, 5, 2, "=== HAND-PUSH ODOM CHECK ===");
+    uiPrint(TEXT_MEDIUM, 5, 2, "=== HAND-PUSH ODOM CHECK ===");
     pros::screen::set_pen(0xFFFF00);
-    pros::screen::print(TEXT_SMALL, 5, 24, "Motors are loose. Push the robot forward and back by hand.");
-    pros::screen::print(TEXT_SMALL, 5, 39, "Keep all wheels on the floor and do not hit anything.");
+    uiPrint(TEXT_SMALL, 5, 24, "Motors are loose. Push the robot forward and back by hand.");
+    uiPrint(TEXT_SMALL, 5, 39, "Keep all wheels on the floor and do not hit anything.");
     drawButton(btnRestart);
     drawButton(btnDone);
 
@@ -188,25 +188,25 @@ inline PodVerdict handPushCheck() {
             // Text is drawn on the eraser color, so match it to the banner.
             pros::screen::set_eraser(color);
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_MEDIUM, 12, 62, "%s",
+            uiPrint(TEXT_MEDIUM, 12, 62, "%s",
                 verdict == PodVerdict::PASS ? "PASS - POD IS WORKING" : podStatusName(shown));
             pros::screen::set_eraser(0x000000);
 
-            pros::screen::print(TEXT_SMALL, 5, 90, "%-60s",
+            uiPrint(TEXT_SMALL, 5, 90, "%-60s",
                 verdict == PodVerdict::PASS ? "Good to tune. Tap DONE." : podStatusHint(shown));
-            pros::screen::print(TEXT_SMALL, 5, 110, "Drive wheels: %7.1f in     Odom pod: %7.1f in   ",
+            uiPrint(TEXT_SMALL, 5, 110, "Drive wheels: %7.1f in     Odom pod: %7.1f in   ",
                 wheelIn - wheelZero, podIn - podZero);
 
             int fwdPct = std::min(100, (int)(monitor.forwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN));
             int backPct = std::min(100, (int)(monitor.backwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN));
-            pros::screen::print(TEXT_SMALL, 5, 130, "Forward");
+            uiPrint(TEXT_SMALL, 5, 130, "Forward");
             drawProgressBar(80, 133, 390, 10, fwdPct, 0x44CC44, 0x333333);
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 148, "Back");
+            uiPrint(TEXT_SMALL, 5, 148, "Back");
             drawProgressBar(80, 151, 390, 10, backPct, 0x44CC44, 0x333333);
 
             pros::screen::set_pen(monitor.faultCount() ? (uint32_t)0xFF4444 : (uint32_t)0xAAAAAA);
-            pros::screen::print(TEXT_SMALL, 5, 168, "Problems seen: %d   ", monitor.faultCount());
+            uiPrint(TEXT_SMALL, 5, 168, "Problems seen: %d   ", monitor.faultCount());
 
             controller.print(0, 0, "%-15s",
                 verdict == PodVerdict::PASS ? "POD OK   A=Done"
@@ -276,9 +276,9 @@ inline bool waitReadyOrSkip(int yPos, const char* message, int autoStartSec) {
             shownSec = secLeft;
             pros::screen::set_pen(0xFFFFFF);
             if (autoStartSec > 0) {
-                pros::screen::print(TEXT_MEDIUM, 5, yPos, "%s in %d s. READY or SKIP?   ", message, secLeft);
+                uiPrint(TEXT_MEDIUM, 5, yPos, "%s in %d s. READY or SKIP?   ", message, secLeft);
             } else {
-                pros::screen::print(TEXT_MEDIUM, 5, yPos, "%s: tap READY or SKIP", message);
+                uiPrint(TEXT_MEDIUM, 5, yPos, "%s: tap READY or SKIP", message);
             }
             controller.print(1, 0, "A=Ready X=Skip ");
         }
