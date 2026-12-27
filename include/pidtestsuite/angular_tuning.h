@@ -1182,8 +1182,8 @@ inline void guidedAngularPIDTuning() {
                 // EDGE CASE: Error degradation detection
                 // If current round error is worse than previous round AND severity is similar,
                 // reduce scaling to be more conservative (avoid making things worse)
-                if (totalRounds > 0) {
-                    double previousRoundError = avgErrHistory[totalRounds - 1];
+                if (round >= 2) {
+                    double previousRoundError = avgErrHistory[round - 2];
                     double errorDegradation = roundAvgErr - previousRoundError;
                     
                     // If error worsened by >0.1° and severity count is within 2 of previous
