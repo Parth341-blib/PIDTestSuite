@@ -207,13 +207,13 @@ inline void guidedAngularPIDTuning() {
         for (int s = 0; s < NUM_TURNS; s++) {
             pros::screen::erase();
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_MEDIUM, 5, 5,
+            uiPrint(TEXT_MEDIUM, 5, 5,
                 "Round %d  Turn %d/%d   kP=%.2f  kD=%.2f",
                 round, s + 1, NUM_TURNS, workingKP, workingKD);
-            pros::screen::print(TEXT_SMALL, 5, 30,
+            uiPrint(TEXT_SMALL, 5, 30,
                 "Running: %s", turnDescs[s]);
             pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_SMALL, 5, 48,
+            uiPrint(TEXT_SMALL, 5, 48,
                 "Sampling IMU during turn...");
             controller.print(0, 0, "R%d T%d/%d", round, s + 1, NUM_TURNS);
             controller.print(1, 0, "%s", turnDescs[s]);
@@ -349,7 +349,7 @@ inline void guidedAngularPIDTuning() {
             if (timedOut) roundTimeoutCount++;
 
             pros::screen::set_pen(err < 2.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-            pros::screen::print(TEXT_SMALL, 5, 68,
+            uiPrint(TEXT_SMALL, 5, 68,
                 "  %.0f->%.1f  err:%.1f  ovr:%d  pk:%.0f  %s",
                 targets[s], p.theta, err, overshootCount, peakOvershoot, classLabel);
 
@@ -361,10 +361,10 @@ inline void guidedAngularPIDTuning() {
                      targets[s], p.theta, err, detail);
 
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 88,
+            uiPrint(TEXT_SMALL, 5, 88,
                 "Turn %d/%d: err=%.1f  [%s]",
                 s + 1, NUM_TURNS, err, classLabel);
-            pros::screen::print(TEXT_SMALL, 5, 105,
+            uiPrint(TEXT_SMALL, 5, 105,
                 "Overshoot: %d crossings, peak %.1f deg, vel %.0f d/s",
                 overshootCount, peakOvershoot, peakVelocity);
             
@@ -373,10 +373,10 @@ inline void guidedAngularPIDTuning() {
 
             if (s < NUM_TURNS - 1) {
                 pros::screen::set_pen(0xFFFF00);
-                pros::screen::print(TEXT_SMALL, 5, 128,
+                uiPrint(TEXT_SMALL, 5, 128,
                     "NEXT: %s", turnDescs[s + 1]);
                 pros::screen::set_pen(0xAAAAAA);
-                pros::screen::print(TEXT_SMALL, 5, 146,
+                uiPrint(TEXT_SMALL, 5, 146,
                     "Hands OFF! Next turn in 10s (tap to skip)");
                 controller.print(0, 0, "Next: %s", turnDescs[s + 1]);
 
@@ -384,7 +384,7 @@ inline void guidedAngularPIDTuning() {
                 bool skipped = false;
                 for (int sec = 10; sec > 0 && !skipped; sec--) {
                     pros::screen::set_pen(0xFFFFFF);
-                    pros::screen::print(TEXT_SMALL, 5, 164,
+                    uiPrint(TEXT_SMALL, 5, 164,
                         "Next in %d s...   ", sec);
                     controller.print(1, 0, "Next in %ds (tap skip)", sec);
                     for (int tick = 0; tick < 20 && !skipped; tick++) {
@@ -416,18 +416,18 @@ inline void guidedAngularPIDTuning() {
     // ─── INITIAL COUNTDOWN ──────────────────────────────────────────
     pros::screen::erase();
     pros::screen::set_pen(0x44CC44);
-    pros::screen::print(TEXT_MEDIUM, 5, 5, "=== ANGULAR (TURNING) PID TUNING ===");
+    uiPrint(TEXT_MEDIUM, 5, 5, "=== ANGULAR (TURNING) PID TUNING ===");
     pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_SMALL, 5, 28, "This tool helps the robot turn more accurately.");
-    pros::screen::print(TEXT_SMALL, 5, 43, "HOW IT WORKS:");
-    pros::screen::print(TEXT_SMALL, 5, 56, "  1. Place robot on FLAT ground with room to SPIN");
-    pros::screen::print(TEXT_SMALL, 5, 69, "  2. Mark the spot with tape (you'll reset here)");
-    pros::screen::print(TEXT_SMALL, 5, 82, "  3. Robot runs 7 turns: 45,135,90,270,180,330,0");
-    pros::screen::print(TEXT_SMALL, 5, 95, "  4. IMU auto-detects overshoot/undershoot/oscillation");
-    pros::screen::print(TEXT_SMALL, 5, 108, "  5. You can override auto-detect or let it decide");
-    pros::screen::print(TEXT_SMALL, 5, 121, "  6. Robot spins in place - no repositioning needed!");
+    uiPrint(TEXT_SMALL, 5, 28, "This tool helps the robot turn more accurately.");
+    uiPrint(TEXT_SMALL, 5, 43, "HOW IT WORKS:");
+    uiPrint(TEXT_SMALL, 5, 58, "  1. Place robot on FLAT ground with room to SPIN");
+    uiPrint(TEXT_SMALL, 5, 73, "  2. Mark the spot with tape (you'll reset here)");
+    uiPrint(TEXT_SMALL, 5, 88, "  3. Robot runs 7 turns: 45,135,90,270,180,330,0");
+    uiPrint(TEXT_SMALL, 5, 103, "  4. IMU auto-detects overshoot/undershoot/oscillation");
+    uiPrint(TEXT_SMALL, 5, 118, "  5. You can override auto-detect or let it decide");
+    uiPrint(TEXT_SMALL, 5, 133, "  6. Robot spins in place - no repositioning needed!");
     pros::screen::set_pen(0xFFFF00);
-    pros::screen::print(TEXT_SMALL, 5, 136, "  Hands OFF during turns! Don't touch the robot.");
+    uiPrint(TEXT_SMALL, 5, 148, "  Hands OFF during turns! Don't touch the robot.");
     controller.print(0, 0, "Angular PID Tune");
 
     drainTouch();
@@ -447,19 +447,15 @@ inline void guidedAngularPIDTuning() {
         // Redraw when countdown value changes (every second)
         if (countdownSec != lastCountdownSec) {
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_MEDIUM, 5, 160, "Starting in %d s...    ", countdownSec);
+            uiPrint(TEXT_MEDIUM, 5, 168, "Starting in %d s - tap READY  ", countdownSec);
             drawButton(btnReadyAngular);
             
-            // Highlight READY button with thick white border
-            pros::screen::set_pen(0xFFFFFF);
-            for (int i = 0; i < 5; i++) {
-                pros::screen::draw_rect(btnReadyAngular.x0 - 5 + i, btnReadyAngular.y0 - 5 + i,
-                                       btnReadyAngular.x1 + 5 - i, btnReadyAngular.y1 + 5 - i);
-            }
+            // Highlight READY button with a white border
+            drawButtonHighlight(btnReadyAngular);
             
             // Help text
             pros::screen::set_pen(0x888888);
-            pros::screen::print(TEXT_SMALL, 5, 175, "A=Ready | B=Cancel");
+            uiPrint(TEXT_SMALL, 5, 190, "A=Ready | B=Cancel");
             
             lastCountdownSec = countdownSec;
         }
@@ -513,49 +509,32 @@ inline void guidedAngularPIDTuning() {
             if (screenDirty) {
                 pros::screen::erase();
                 pros::screen::set_pen(0xFFFF00);
-                pros::screen::print(TEXT_MEDIUM, 5, 5, "=== ANGULAR PID INPUT ===");
+                uiPrint(TEXT_MEDIUM, 5, 5, "=== ANGULAR PID INPUT ===");
                 pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 23, "Set kP and kD for this session:");
+                uiPrint(TEXT_SMALL, 5, 26, "Set kP and kD for this session:");
                 pros::screen::set_pen(0x44CCFF);
-                pros::screen::print(TEXT_SMALL, 5, 38, "kP = %.2f", workingKP);
+                uiPrint(TEXT_SMALL, 5, 41, "kP = %.2f", workingKP);
                 pros::screen::set_pen(0xFFCC44);
-                pros::screen::print(TEXT_SMALL, 5, 52, "kD = %.2f", workingKD);
+                uiPrint(TEXT_SMALL, 5, 56, "kD = %.2f", workingKD);
                 
                 drawButton(btnEditKP);
                 drawButton(btnEditKD);
                 drawButton(btnConfirm);
                 drawButton(btnCancel);
                 
-                // Highlight selected button with thick white border
-                uint32_t highlightColor = 0xFFFFFF;
+                // Highlight selected button with a white border
                 if (selectedRow == 0 && selectedCol == 0) {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnEditKP.x0 - 5 + i, btnEditKP.y0 - 5 + i, 
-                                               btnEditKP.x1 + 5 - i, btnEditKP.y1 + 5 - i);
-                    }
+                    drawButtonHighlight(btnEditKP);
                 } else if (selectedRow == 0 && selectedCol == 1) {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnEditKD.x0 - 5 + i, btnEditKD.y0 - 5 + i, 
-                                               btnEditKD.x1 + 5 - i, btnEditKD.y1 + 5 - i);
-                    }
+                    drawButtonHighlight(btnEditKD);
                 } else if (selectedRow == 1 && selectedCol == 0) {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnConfirm.x0 - 5 + i, btnConfirm.y0 - 5 + i, 
-                                               btnConfirm.x1 + 5 - i, btnConfirm.y1 + 5 - i);
-                    }
+                    drawButtonHighlight(btnConfirm);
                 } else {
-                    pros::screen::set_pen(highlightColor);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnCancel.x0 - 5 + i, btnCancel.y0 - 5 + i, 
-                                               btnCancel.x1 + 5 - i, btnCancel.y1 + 5 - i);
-                    }
+                    drawButtonHighlight(btnCancel);
                 }
                 
                 pros::screen::set_pen(0xAAAAAA);
-                pros::screen::print(TEXT_SMALL, 5, 165, "U/D/L/R=Navigate | A=Edit | X=Skip | B=Back");
+                uiPrint(TEXT_SMALL, 5, 165, "U/D/L/R=Navigate | A=Edit | X=Skip | B=Back");
                 
                 screenDirty = false;
             }
@@ -724,15 +703,15 @@ inline void guidedAngularPIDTuning() {
 
         pros::screen::erase();
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 5,
+        uiPrint(TEXT_MEDIUM, 5, 5,
             "Round %d/%d   kP=%.2f  kD=%.2f", round, MAX_ROUNDS, workingKP, workingKD);
-        pros::screen::print(TEXT_SMALL, 5, 30,
+        uiPrint(TEXT_SMALL, 5, 30,
             "Running all 7 turn tests (45/135/90/270/180/330/0)...");
         pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 48,
+        uiPrint(TEXT_SMALL, 5, 48,
             "IMU will auto-detect: overshoot/undershoot/oscillation");
         pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 63,
+        uiPrint(TEXT_SMALL, 5, 63,
             "Hands OFF! Auto-classifies after all 7 turns.");
         controller.print(0, 0, "R%d kP%.1f kD%.1f", round, workingKP, workingKD);
         controller.print(1, 0, "7 turns auto...");
@@ -761,20 +740,20 @@ inline void guidedAngularPIDTuning() {
         // Show round summary
         pros::screen::erase();
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 5,
+        uiPrint(TEXT_MEDIUM, 5, 5,
             "Round %d COMPLETE   kP=%.2f  kD=%.2f", round, workingKP, workingKD);
-        pros::screen::print(TEXT_SMALL, 5, 30,
+        uiPrint(TEXT_SMALL, 5, 30,
             "All 7 turns done. Avg err: %.1f deg  Max err: %.1f deg",
             roundAvgErr, roundMaxErr);
         pros::screen::set_pen(roundMaxErr < 2.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-        pros::screen::print(TEXT_SMALL, 5, 48,
-            "Overall: %s", roundMaxErr < 2.0 ? "PASS — turning well" : "NEEDS TUNING");
+        uiPrint(TEXT_SMALL, 5, 48,
+            "Overall: %s", roundMaxErr < 2.0 ? "PASS - turning well" : "NEEDS TUNING");
 
         if (round >= 2) {
             double prevAvg = avgErrHistory[round - 2];
             bool better = roundAvgErr < prevAvg;
             pros::screen::set_pen(better ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-            pros::screen::print(TEXT_SMALL, 5, 66,
+            uiPrint(TEXT_SMALL, 5, 66,
                 "Trend: %.1f -> %.1f deg  %s", prevAvg, roundAvgErr,
                 better ? "IMPROVING" : "WORSENING");
         }
@@ -866,11 +845,10 @@ inline void guidedAngularPIDTuning() {
         logEvent("AUTO_CLASSIFY", round, workingKP, workingKD, autoChoice + 1,
                  0, 0, roundAvgErr, voteSummary);
 
-        pros::screen::print(TEXT_SMALL, 5, 84,
-            "IMU analysis: %s  (%s)", autoLabel, voteSummary);
+        uiPrint(TEXT_SMALL, 5, 84, "IMU analysis: %s", autoLabel);
         pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 100,
-            "Auto-applying in 15s. Tap a button to override:");
+        uiPrint(TEXT_SMALL, 5, 100, "Turns: over %d, under %d, osc %d, slow %d, aggro %d, good %d",
+            voteCounts[0], voteCounts[1], voteCounts[2], voteCounts[3], voteCounts[4], voteCounts[5]);
         drawButtonArray(buttons, NUM_BUTTONS);
 
         // Highlight auto-selected button
@@ -894,32 +872,17 @@ inline void guidedAngularPIDTuning() {
         uint32_t lastNavTime = 0;
         int choice = -1;
         bool screenDirty = true;  // Dirty flag to minimize redraws
-        bool countdownScreenDrawn = false;  // Track if countdown screen has been initialized
         
         for (int sec = 15; sec > 0 && choice == -1; sec--) {
             controller.print(0, 0, "R%d [%d,%d] %s", round, selectedRow, selectedCol, autoLabel);
             controller.print(1, 0, "A=Select X=Auto B=Skip");
             
             for (int tick = 0; tick < 20 && choice == -1; tick++) {
-                // ─── SCREEN REDRAW (only once at start of countdown loop) ───
-                // NOTE: Do NOT erase screen here - it would clear the header text (y=5,30,48,66)
-                // The header text was already drawn before the countdown loop started
-                if (!countdownScreenDrawn) {
-                    pros::screen::set_pen(0xFFFFFF);
-                    pros::screen::print(TEXT_SMALL, 5, 84,
-                        "IMU analysis: %s  (%s)", autoLabel, voteSummary);
-                    pros::screen::set_pen(0xAAAAAA);
-                    pros::screen::print(TEXT_SMALL, 5, 100,
-                        "Auto-applying in 15s. Tap a button to override:");
-                    drawButtonArray(buttons, NUM_BUTTONS);
-                    countdownScreenDrawn = true;
-                }
-                
                 // Update only the countdown text every second (tick == 0)
                 if (tick == 0 || screenDirty) {
                     pros::screen::set_pen(0xFFFFFF);
-                    pros::screen::print(TEXT_SMALL, 5, 115,
-                        "Applying: %s in %2d s...    ", autoLabel, sec);
+                    uiPrint(TEXT_SMALL, 5, 131,
+                        "Applying: %s in %2d s. Tap another to change.", autoLabel, sec);
                     
                     // Redraw selected button highlight only when changed
                     if (screenDirty) {
@@ -927,11 +890,7 @@ inline void guidedAngularPIDTuning() {
                         int btnIdx = (selectedRow == 0) ? selectedCol : (3 + selectedCol);
                         if (btnIdx < NUM_BUTTONS) {
                             UIButton& sel = buttons[btnIdx];
-                            pros::screen::set_pen(0xFFFFFF);
-                            for (int i = 0; i < 5; i++) {
-                                pros::screen::draw_rect(sel.x0 - 5 + i, sel.y0 - 5 + i, 
-                                                       sel.x1 + 5 - i, sel.y1 + 5 - i);
-                            }
+                            drawButtonHighlight(sel);
                         }
                         screenDirty = false;
                     }
@@ -1431,24 +1390,28 @@ inline void guidedAngularPIDTuning() {
         if (!done) {
             pros::screen::erase();
             pros::screen::set_pen(0x44CC44);
-            pros::screen::print(TEXT_MEDIUM, 5, 3, "=== PICK UP ROBOT & RESET ===");
+            uiPrint(TEXT_MEDIUM, 5, 3, "=== PICK UP ROBOT & RESET ===");
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 24, "You chose: %s%s",
+            uiPrint(TEXT_SMALL, 5, 26, "You chose: %s%s",
                                 choiceNames[choice], escalated ? " (ESCALATED)" : "");
-            pros::screen::print(TEXT_SMALL, 5, 39, "Adjustment: %s", actionMsg);
-            pros::screen::print(TEXT_SMALL, 5, 54, "New values: kP=%.2f  kD=%.2f",
+            {
+                char adjustment[160];
+                snprintf(adjustment, sizeof(adjustment), "Adjustment: %s", actionMsg);
+                uiPrintWrapped(5, 41, adjustment);  // up to two rows
+            }
+            uiPrint(TEXT_SMALL, 5, 71, "New values: kP=%.2f  kD=%.2f",
                                 workingKP, workingKD);
             pros::screen::set_pen(0xAAAAAA);
             {
                 char histLine[80] = "History: ";
-                for (int r = 0; r < round && r < 8; r++) {
-                    char token[12];
+                for (int r = std::max(0, round - 3); r < round; r++) {  // last 3 fit on one row
+                    char token[20];
                     snprintf(token, sizeof(token), "%s%s ",
                              r == round - 1 ? ">" : "",
                              choiceNames[choiceHistory[r]]);
                     strncat(histLine, token, sizeof(histLine) - strlen(histLine) - 1);
                 }
-                pros::screen::print(TEXT_SMALL, 5, 70, "%s", histLine);
+                uiPrint(TEXT_SMALL, 5, 86, "%s", histLine);
             }
 
             if (round >= 2) {
@@ -1456,22 +1419,20 @@ inline void guidedAngularPIDTuning() {
                 double currAvg = avgErrHistory[round - 1];
                 bool better = currAvg < prevAvg;
                 pros::screen::set_pen(better ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-                pros::screen::print(TEXT_SMALL, 5, 85,
+                uiPrint(TEXT_SMALL, 5, 101,
                     "  Error trend: %.1f -> %.1f  %s",
                     prevAvg, currAvg, better ? "IMPROVING" : "WORSENING");
             }
 
             pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_SMALL, 5, 90, ">>> BEFORE NEXT ROUND (7 turns with kP=%.2f kD=%.2f):",
+            uiPrint(TEXT_SMALL, 5, 116, ">>> BEFORE NEXT ROUND (7 turns with kP=%.2f kD=%.2f):",
                                 workingKP, workingKD);
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 105, "  1. PICK UP the robot");
-            pros::screen::print(TEXT_SMALL, 5, 118, "  2. Place it back on your TAPE MARK");
-            pros::screen::print(TEXT_SMALL, 5, 131, "  3. Point it the SAME direction as before");
-            pros::screen::print(TEXT_SMALL, 5, 144, "  4. Set it down gently, HANDS OFF");
+            uiPrint(TEXT_SMALL, 5, 131, "  1. PICK UP the robot   2. Place it on your TAPE MARK");
+            uiPrint(TEXT_SMALL, 5, 146, "  3. Point it the SAME way   4. HANDS OFF");
             controller.print(0, 0, "kP%.2f kD%.2f", workingKP, workingKD);
 
-            waitForReady(165, "Next round");
+            waitForReady(172, "Next round");
         }
     }
 
@@ -1640,18 +1601,18 @@ inline void guidedAngularPIDTuning() {
     pros::screen::erase();
     if (exited) {
         pros::screen::set_pen(0xFF8800);
-        pros::screen::print(TEXT_MEDIUM, 5, 5, "=== ANGULAR PID TUNING EXITED ===");
+        uiPrint(TEXT_MEDIUM, 5, 5, "=== ANGULAR PID TUNING EXITED ===");
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_SMALL, 5, 30, "Original values RESTORED: kP=%.2f  kD=%.2f",
+        uiPrint(TEXT_SMALL, 5, 30, "Original values RESTORED: kP=%.2f  kD=%.2f",
                             workingKP, workingKD);
     } else {
         pros::screen::set_pen(0x44CC44);
-        pros::screen::print(TEXT_MEDIUM, 5, 5, "=== ANGULAR PID TUNING COMPLETE ===");
+        uiPrint(TEXT_MEDIUM, 5, 5, "=== ANGULAR PID TUNING COMPLETE ===");
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 30, "FINAL: kP = %.2f   kD = %.2f", workingKP, workingKD);
+        uiPrint(TEXT_MEDIUM, 5, 30, "FINAL: kP = %.2f   kD = %.2f", workingKP, workingKD);
     }
-    pros::screen::print(TEXT_SMALL, 5, 55, "Started: kP=%.2f kD=%.2f", startKP, startKD);
-    pros::screen::print(TEXT_SMALL, 5, 70,
+    uiPrint(TEXT_SMALL, 5, 55, "Started: kP=%.2f kD=%.2f", startKP, startKD);
+    uiPrint(TEXT_SMALL, 5, 70,
         "Rounds: %d | Over:%d Under:%d Osc:%d Slow:%d Aggro:%d",
         totalRounds, choiceCounts[0], choiceCounts[1], choiceCounts[2],
         choiceCounts[3], choiceCounts[4]);
@@ -1661,7 +1622,7 @@ inline void guidedAngularPIDTuning() {
         double lastErr = avgErrHistory[totalRounds - 1];
         bool improved = lastErr < firstErr;
         pros::screen::set_pen(improved ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-        pros::screen::print(TEXT_SMALL, 5, 88,
+        uiPrint(TEXT_SMALL, 5, 88,
             "Error: %.2f -> %.2f (%s %.0f%%)",
             firstErr, lastErr,
             improved ? "IMPROVED" : "WORSENED",
@@ -1671,39 +1632,39 @@ inline void guidedAngularPIDTuning() {
         double bestToCurrent = lastErr - bestErrorFound;
         if (usedBestRound) {
             pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_SMALL, 5, 104,
+            uiPrint(TEXT_SMALL, 5, 104,
                 "Not accepted: using BEST round %d (err=%.3f)",
                 bestRoundFound, bestErrorFound);
         } else if (bestToCurrent > 0.1) {
             // Error degraded significantly from best round
             pros::screen::set_pen(0xFF6600);  // Orange warning
-            pros::screen::print(TEXT_SMALL, 5, 104,
+            uiPrint(TEXT_SMALL, 5, 104,
                 "BEST: Round %d (kP=%.2f kD=%.2f err=%.3f)",
                 bestRoundFound, bestKPFound, bestKDFound, bestErrorFound);
-            pros::screen::print(TEXT_SMALL, 5, 118,
-                "WARNING: Current %.3f° worse (+%.2f°)",
+            uiPrint(TEXT_SMALL, 5, 119,
+                "WARNING: Current %.3f deg, worse by %.2f deg",
                 lastErr, bestToCurrent);
         } else {
             // Performance acceptable
             pros::screen::set_pen(0x44CC44);
-            pros::screen::print(TEXT_SMALL, 5, 104,
+            uiPrint(TEXT_SMALL, 5, 104,
                 "BEST Round %d (err=%.3f) | Current R%d (err=%.3f)",
                 bestRoundFound, bestErrorFound, totalRounds, lastErr);
         }
     }
 
     pros::screen::set_pen(0xFFFF00);
-    pros::screen::print(TEXT_SMALL, 5, 138,
+    uiPrint(TEXT_SMALL, 5, 138,
         "kD/kP ratio: %.1f  %s", workingKD / workingKP,
         (workingKD / workingKP > 2.0 && workingKD / workingKP < 6.0) ? "(healthy)" : "(check log)");
 
     pros::screen::set_pen(0xFFFFFF);
     if (!exited) {
-        pros::screen::print(TEXT_SMALL, 5, 158,
+        uiPrint(TEXT_SMALL, 5, 158,
             "UPDATE drive.cpp angular_controller with these values!");
     }
-    pros::screen::print(TEXT_SMALL, 5, 176, "Full log: /usd/angular_pid_tune.csv");
-    pros::screen::print(TEXT_SMALL, 5, 194, "Values active in RAM until power cycle.");
+    uiPrint(TEXT_SMALL, 5, 176, "Full log: %s", mainLogFilename);
+    uiPrint(TEXT_SMALL, 5, 194, "Values active in RAM until power cycle.");
 
     controller.print(0, 0, "%s kP%.2f kD%.2f", exited ? "EXIT" : "DONE", workingKP, workingKD);
     controller.print(1, 0, exited ? "Values restored" : "Update drive.cpp!");
