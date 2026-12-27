@@ -1,6 +1,9 @@
 #pragma once
 
 #include "pidtestsuite/common.h"
+#include <algorithm>
+#include <cstdarg>
+#include <cstring>
 
 // Shared UI Button structure for V5 Brain touchscreen
 struct UIButton {
@@ -10,16 +13,115 @@ struct UIButton {
     const char* label2;
 };
 
-// Draw a single button on the brain screen
+// ─── TEXT ─────────────────────────────────────────────────────────
+// A program can draw on 480 x 240 pixels. y = 0 is just below the VEX status bar.
+constexpr int SCREEN_W = 480;
+constexpr int SCREEN_H = 240;
+constexpr int TEXT_SMALL_H = 15;   // small text: 62 characters fit from x = 5
+constexpr int TEXT_MEDIUM_H = 20;  // medium text: 47 characters fit from x = 5
+
+inline int textHeight(pros::text_format_e_t size) {
+    return size == TEXT_SMALL ? TEXT_SMALL_H : TEXT_MEDIUM_H;
+}
+
+inline int textWidth(pros::text_format_e_t size, int characters) {
+    return size == TEXT_SMALL ? (characters * 15 + 1) / 2 : characters * 10;
+}
+
+// Print text after clearing the space it needs, so new text never mixes with old.
+// Text that is too long for the screen ends in ".." instead of being cut mid-letter.
+// Use plain ASCII: the brain's font may not have dashes, degree signs or check marks.
+inline void uiPrint(pros::text_format_e_t size, int x, int y, const char* fmt, ...)
+    __attribute__((format(printf, 4, 5)));
+inline void uiPrint(pros::text_format_e_t size, int x, int y, const char* fmt, ...) {
+    char text[128];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(text, sizeof(text), fmt, args);
+    va_end(args);
+
+    int length = (int)strlen(text);
+    while (length > 0 && text[length - 1] == ' ' && x + textWidth(size, length) > SCREEN_W) text[--length] = 0;
+    if (x + textWidth(size, length) > SCREEN_W) {
+        while (length > 2 && x + textWidth(size, length) > SCREEN_W) length--;
+        text[length] = 0;
+        text[length - 1] = text[length - 2] = '.';
+    }
+    if (length == 0) return;
+    pros::screen::erase_rect(x, y, x + textWidth(size, length) - 1, y + textHeight(size) - 1);
+    pros::screen::print(size, x, y, "%s", text);
+}
+
+// Clear a whole row. Use before a line whose length changes from one update to the next.
+inline void clearRow(pros::text_format_e_t size, int y) {
+    pros::screen::erase_rect(0, y, SCREEN_W - 1, y + textHeight(size) - 1);
+}
+
+// Print small text over as many rows as it needs, breaking between words.
+// Returns the y position below the last row.
+inline int uiPrintWrapped(int x, int y, const char* text) {
+    const int perRow = (SCREEN_W - x) * 2 / 15;
+    while (*text) {
+        int length = (int)strlen(text);
+        int take = length;
+        if (length > perRow) {
+            take = perRow;
+            while (take > 0 && text[take] != ' ') take--;
+            if (take == 0) take = perRow;
+        }
+        uiPrint(TEXT_SMALL, x, y, "%.*s", take, text);
+        y += TEXT_SMALL_H;
+        text += take;
+        while (*text == ' ') text++;
+    }
+    return y;
+}
+
+// ─── BUTTONS ──────────────────────────────────────────────────────
+
+// Draw a single button. The label is centered, on two lines if the button is tall
+// enough or if one line would be too wide.
 inline void drawButton(const UIButton& b) {
     pros::screen::set_pen(b.color);
     pros::screen::fill_rect(b.x0, b.y0, b.x1, b.y1);
+
+    const char* first = b.label1 ? b.label1 : "";
+    const char* second = b.label2 ? b.label2 : "";
+    while (*first == ' ') first++;
+    while (*second == ' ') second++;
+    char lines[2][64];
+    int count = 1;
+    if (!*second) {
+        snprintf(lines[0], sizeof(lines[0]), "%s", first);
+    } else if (b.y1 - b.y0 >= 2 * TEXT_SMALL_H + 8 ||
+               textWidth(TEXT_SMALL, (int)(strlen(first) + 1 + strlen(second))) > b.x1 - b.x0 - 8) {
+        snprintf(lines[0], sizeof(lines[0]), "%s", first);
+        snprintf(lines[1], sizeof(lines[1]), "%s", second);
+        count = 2;
+    } else {
+        snprintf(lines[0], sizeof(lines[0]), "%s %s", first, second);
+    }
+
+    // Black text on light buttons, white on dark ones
+    int red = (b.color >> 16) & 0xFF, green = (b.color >> 8) & 0xFF, blue = b.color & 0xFF;
+    pros::screen::set_pen(red * 299 + green * 587 + blue * 114 > 128000 ? 0x000000 : 0xFFFFFF);
+    // The brain fills the space behind text, so match it to the button
+    pros::screen::set_eraser(b.color);
+    int y = (b.y0 + b.y1 + 1 - count * TEXT_SMALL_H) / 2;
+    for (int i = 0; i < count; i++) {
+        int x = (b.x0 + b.x1 + 1 - textWidth(TEXT_SMALL, (int)strlen(lines[i]))) / 2;
+        pros::screen::print(TEXT_SMALL, x, y + i * TEXT_SMALL_H, "%s", lines[i]);
+    }
+    pros::screen::set_eraser(0x000000);
+}
+
+// Mark the button the controller has selected. The border is inside the button,
+// so drawing the button again removes it and it never covers anything else.
+inline void drawButtonHighlight(const UIButton& b) {
     pros::screen::set_pen(0xFFFFFF);
-    int tx = b.x0 + 4;
-    int ty = b.y0 + 4;
-    pros::screen::print(TEXT_SMALL, tx, ty, "%s", b.label1);
-    if (b.label2 && b.label2[0])
-        pros::screen::print(TEXT_SMALL, tx, ty + 17, "%s", b.label2);
+    for (int i = 0; i < 3; i++) pros::screen::draw_rect(b.x0 + i, b.y0 + i, b.x1 - i, b.y1 - i);
+    pros::screen::set_pen(0x000000);
+    pros::screen::draw_rect(b.x0 + 3, b.y0 + 3, b.x1 - 3, b.y1 - 3);
 }
 
 // Check if a button was tapped; returns true if hit
@@ -98,17 +200,13 @@ inline bool waitReadyOrCountdown(int seconds, const char* ctrlMsg) {
 
     for (int sec = seconds; sec > 0; sec--) {
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_SMALL, 5, 175,
-            "  Auto-start in %d s — or tap/press A  ", sec);
+        uiPrint(TEXT_SMALL, 5, 175,
+            "  Auto-start in %d s - tap READY or press A  ", sec);
         drawProgressBar(5, 192, 155, 6, ((seconds - sec) * 100) / seconds, 0x44CC44, 0x333333);
         drawButton(btnReady);
         
-        // Highlight READY button with thick white border
-        pros::screen::set_pen(0xFFFFFF);
-        for (int i = 0; i < 5; i++) {
-            pros::screen::draw_rect(btnReady.x0 - 5 + i, btnReady.y0 - 5 + i,
-                                   btnReady.x1 + 5 - i, btnReady.y1 + 5 - i);
-        }
+        // Highlight READY button with a white border
+        drawButtonHighlight(btnReady);
         
         controller.print(1, 0, "%s %ds | A=Ready", ctrlMsg, sec);
 
@@ -130,26 +228,20 @@ inline bool waitReadyOrCountdown(int seconds, const char* ctrlMsg) {
     return false;
 }
 
-// Wait for READY button with 60s countdown, auto-continue when timer expires
+// Wait for READY button with 30s countdown, auto-continue when timer expires
 inline void waitForReady(int yPos, const char* message) {
     UIButton btnReady = {340, 200, 475, 235, 0x44CC44, "READY", ""};
     drainTouch();
-    pros::screen::set_pen(0x44CC44);
-    pros::screen::fill_rect(340, 200, 475, 235);
-    pros::screen::set_pen(0xFFFFFF);
-    pros::screen::print(TEXT_SMALL, 370, 211, "READY");
+    drawButton(btnReady);
     
-    // Highlight READY button with thick white border
-    for (int i = 0; i < 5; i++) {
-        pros::screen::draw_rect(btnReady.x0 - 5 + i, btnReady.y0 - 5 + i,
-                               btnReady.x1 + 5 - i, btnReady.y1 + 5 - i);
-    }
+    // Highlight READY button with a white border
+    drawButtonHighlight(btnReady);
 
     bool rdy = false;
     for (int sec = 30; sec > 0 && !rdy; sec--) {
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, yPos,
-            "%s in %d s — tap READY     ", message, sec);
+        uiPrint(TEXT_MEDIUM, 5, yPos,
+            "%s in %d s - tap READY     ", message, sec);
         controller.print(1, 0, "%s %ds | A=Ready", message, sec);
         for (int tick = 0; tick < 20 && !rdy; tick++) {
             // Check touchscreen
@@ -203,11 +295,11 @@ inline bool inputDecimal(const char* label, double minVal, double maxVal, double
         if (screenDirty) {
             pros::screen::erase();
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_MEDIUM, 5, 5, "Enter %s", label);
+            uiPrint(TEXT_MEDIUM, 5, 5, "Enter %s", label);
             pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_MEDIUM, 60, 25, "%.2f", currentValue);
+            uiPrint(TEXT_MEDIUM, 60, 28, "%.2f", currentValue);
             pros::screen::set_pen(0xAAAAAA);
-            pros::screen::print(TEXT_SMALL, 5, 55, "Range: %.2f to %.2f", minVal, maxVal);
+            uiPrint(TEXT_SMALL, 5, 55, "Range: %.2f to %.2f", minVal, maxVal);
             
             // Draw all buttons
             drawButton(btnInc);
@@ -217,10 +309,8 @@ inline bool inputDecimal(const char* label, double minVal, double maxVal, double
             drawButton(btnConfirm);
             drawButton(btnCancel);
             
-            // Highlight selected button with thick white border
-            uint32_t highlightColor = 0xFFFFFF;
+            // Highlight selected button with a white border
             if (selectedRow == 0) {
-                pros::screen::set_pen(highlightColor);
                 UIButton* selectedBtn = nullptr;
                 if (selectedCol == 0) selectedBtn = &btnInc;
                 else if (selectedCol == 1) selectedBtn = &btnDec;
@@ -228,23 +318,16 @@ inline bool inputDecimal(const char* label, double minVal, double maxVal, double
                 else if (selectedCol == 3) selectedBtn = &btnSmallD;
                 
                 if (selectedBtn) {
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(selectedBtn->x0 - 5 + i, selectedBtn->y0 - 5 + i,
-                                               selectedBtn->x1 + 5 - i, selectedBtn->y1 + 5 - i);
-                    }
+                    drawButtonHighlight(*selectedBtn);
                 }
             } else if (selectedRow == 1) {
-                pros::screen::set_pen(highlightColor);
                 UIButton* selectedBtn = (selectedCol == 0) ? &btnConfirm : &btnCancel;
-                for (int i = 0; i < 5; i++) {
-                    pros::screen::draw_rect(selectedBtn->x0 - 5 + i, selectedBtn->y0 - 5 + i,
-                                           selectedBtn->x1 + 5 - i, selectedBtn->y1 + 5 - i);
-                }
+                drawButtonHighlight(*selectedBtn);
             }
             
             // Help text
             pros::screen::set_pen(0x888888);
-            pros::screen::print(TEXT_SMALL, 5, 205, "U/D/L/R=Navigate | A=Select | B=Back");
+            uiPrint(TEXT_SMALL, 5, 205, "U/D/L/R=Navigate | A=Select | B=Back");
             
             screenDirty = false;  // Mark screen as clean
         }
@@ -397,6 +480,17 @@ inline void robotHealthCheck() {
     bool viewing = true;
     uint32_t lastRefreshTime = 0;
     
+    // Labels are drawn once. Only the values are redrawn, so the screen does not blink.
+    pros::screen::erase();
+    pros::screen::set_pen(0x44CC44);
+    uiPrint(TEXT_MEDIUM, 5, 5, "=== ROBOT HEALTH CHECK ===");
+    pros::screen::set_pen(0xFFFF00);
+    uiPrint(TEXT_SMALL, 5, 28, "BATTERY:");
+    uiPrint(TEXT_SMALL, 5, 76, "MOTOR TEMPS:");
+    uiPrint(TEXT_SMALL, 5, 139, "HEALTH STATUS:");
+    pros::screen::set_pen(0x888888);
+    uiPrint(TEXT_SMALL, 5, 220, "Press B or tap to exit");
+
     controller.print(0, 0, "Robot Health Check");
     controller.print(1, 0, "Tap screen or press B to exit");
     
@@ -405,8 +499,6 @@ inline void robotHealthCheck() {
         
         // Refresh data every 500ms
         if (now - lastRefreshTime > 500) {
-            pros::screen::erase();
-            
             // Get battery info
             int batteryVoltage = pros::battery::get_voltage();  // in mV
             int batteryCapacity = pros::battery::get_capacity();  // in %
@@ -422,81 +514,52 @@ inline void robotHealthCheck() {
             double maxMotorTemp = std::max({tempL1, tempL2, tempL3, tempR1, tempR2, tempR3});
             double avgMotorTemp = (tempL1 + tempL2 + tempL3 + tempR1 + tempR2 + tempR3) / 6.0;
             
-            // Display header
-            pros::screen::set_pen(0x44CC44);
-            pros::screen::print(TEXT_MEDIUM, 5, 5, "=== ROBOT HEALTH CHECK ===");
-            
-            // Display battery info
-            pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_SMALL, 5, 25, "BATTERY:");
             pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 40, "Voltage: %d mV (%.1f V)", batteryVoltage, batteryVoltage / 1000.0);
-            pros::screen::print(TEXT_SMALL, 5, 55, "Capacity: %d %%", batteryCapacity);
-            
-            // Display motor temperature info
-            pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_SMALL, 5, 75, "MOTOR TEMPS:");
-            pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, 90, "Max:  %.1f°C  |  Avg: %.1f°C", maxMotorTemp, avgMotorTemp);
-            pros::screen::print(TEXT_SMALL, 5, 105, "L: %.1f°C  %.1f°C  %.1f°C", tempL1, tempL2, tempL3);
-            pros::screen::print(TEXT_SMALL, 5, 120, "R: %.1f°C  %.1f°C  %.1f°C", tempR1, tempR2, tempR3);
-            
-            // Display recommendations
-            pros::screen::set_pen(0xFFFF00);
-            pros::screen::print(TEXT_SMALL, 5, 140, "HEALTH STATUS:");
-            pros::screen::set_pen(0xFFFFFF);
+            uiPrint(TEXT_SMALL, 5, 43, "Voltage: %d mV (%.1f V)   ", batteryVoltage, batteryVoltage / 1000.0);
+            uiPrint(TEXT_SMALL, 5, 58, "Capacity: %d %%   ", batteryCapacity);
+            uiPrint(TEXT_SMALL, 5, 91, "Max: %.1f C  |  Avg: %.1f C   ", maxMotorTemp, avgMotorTemp);
+            uiPrint(TEXT_SMALL, 5, 106, "L: %.1f C  %.1f C  %.1f C   ", tempL1, tempL2, tempL3);
+            uiPrint(TEXT_SMALL, 5, 121, "R: %.1f C  %.1f C  %.1f C   ", tempR1, tempR2, tempR3);
             
             bool healthyBattery = (batteryCapacity >= 50) && (batteryVoltage >= 12000);
             bool healthyMotors = (maxMotorTemp <= 45.0);
             bool safeForAuton = healthyBattery && healthyMotors;
             
-            int yPos = 155;
-            
             // Battery recommendation
+            clearRow(TEXT_SMALL, 154);
             if (batteryCapacity < 30) {
                 pros::screen::set_pen(0xFF4444);  // Red
-                pros::screen::print(TEXT_SMALL, 5, yPos, "⚠ CRITICAL: Recharge battery NOW");
-                yPos += 15;
-            } else if (batteryCapacity < 50) {
+                uiPrint(TEXT_SMALL, 5, 154, "Battery: CRITICAL - recharge NOW");
+            } else if (!healthyBattery) {
                 pros::screen::set_pen(0xFFCC44);  // Orange
-                pros::screen::print(TEXT_SMALL, 5, yPos, "⚠ LOW: Recharge battery soon");
-                yPos += 15;
+                uiPrint(TEXT_SMALL, 5, 154, "Battery: LOW - recharge soon");
             } else {
                 pros::screen::set_pen(0x44CC44);  // Green
-                pros::screen::print(TEXT_SMALL, 5, yPos, "✓ Battery: Good");
-                yPos += 15;
+                uiPrint(TEXT_SMALL, 5, 154, "Battery: Good");
             }
             
             // Motor temperature recommendation
+            clearRow(TEXT_SMALL, 169);
             if (maxMotorTemp > 55.0) {
                 pros::screen::set_pen(0xFF4444);  // Red
-                pros::screen::print(TEXT_SMALL, 5, yPos, "⚠ CRITICAL: Cool down motors NOW");
-                yPos += 15;
-            } else if (maxMotorTemp > 45.0) {
+                uiPrint(TEXT_SMALL, 5, 169, "Motors: CRITICAL - cool down NOW");
+            } else if (!healthyMotors) {
                 pros::screen::set_pen(0xFFCC44);  // Orange
-                pros::screen::print(TEXT_SMALL, 5, yPos, "⚠ HOT: Allow motors to cool");
-                yPos += 15;
+                uiPrint(TEXT_SMALL, 5, 169, "Motors: HOT - let them cool");
             } else {
                 pros::screen::set_pen(0x44CC44);  // Green
-                pros::screen::print(TEXT_SMALL, 5, yPos, "✓ Motors: Cool");
-                yPos += 15;
+                uiPrint(TEXT_SMALL, 5, 169, "Motors: Cool");
             }
             
             // Overall health status
-            pros::screen::set_pen(0xFFFFFF);
-            pros::screen::print(TEXT_SMALL, 5, yPos, "---");
-            yPos += 15;
+            clearRow(TEXT_MEDIUM, 190);
             if (safeForAuton) {
                 pros::screen::set_pen(0x44CC44);  // Green
-                pros::screen::print(TEXT_SMALL, 5, yPos, "✓ READY FOR AUTON");
+                uiPrint(TEXT_MEDIUM, 5, 190, "READY FOR AUTON");
             } else {
                 pros::screen::set_pen(0xFF4444);  // Red
-                pros::screen::print(TEXT_SMALL, 5, yPos, "✗ NOT READY - Address warnings above");
+                uiPrint(TEXT_MEDIUM, 5, 190, "NOT READY - see warnings above");
             }
-            
-            // Help text
-            pros::screen::set_pen(0x888888);
-            pros::screen::print(TEXT_SMALL, 5, 220, "Press B or tap to exit");
             
             lastRefreshTime = now;
         }
