@@ -67,7 +67,7 @@ This repository is a full PROS project for one robot. The suite itself is the he
 
 - `pros make` builds the project and `pros upload` puts it on the brain.
 - `pros make package` builds the zip for other teams.
-- `make -C tools/brain-preview live` shows the brain screens in your browser, so you can check a change without downloading to the robot ([details](tools/brain-preview/README.md)).
+- `make -C tools/brain-preview live` shows the brain screens in your browser, so you can check a change without downloading to the robot. Every push also builds this as one HTML file, `brain-preview`, under that run in the Actions tab ([details](tools/brain-preview/README.md)).
 - `g++ -std=c++17 -Iinclude tests/odom_health_test.cpp -o odom_health_test && ./odom_health_test` tests the push check logic on a computer.
 - To release, raise `SUITE_VERSION` in the makefile, commit, then push a matching tag such as `v0.1.0`. GitHub Actions builds the zip and adds it to Releases.
 

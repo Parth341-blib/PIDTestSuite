@@ -60,3 +60,22 @@ jobs:
           pre=""
           case "$GITHUB_REF_NAME" in v0.*) pre="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" "$zip" --title "$GITHUB_REF_NAME" --generate-notes $pre
+
+  # One HTML file that shows the brain screens in any browser, Windows included.
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Emscripten
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y emscripten
+
+      - name: Build the browser preview
+        run: make -C tools/brain-preview web
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brain-preview
+          path: tools/brain-preview/build/brain-preview.html
