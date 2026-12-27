@@ -6,17 +6,19 @@
 #include "pidtestsuite/angular_tuning.h"
 #include "pidtestsuite/lateral_tuning.h"
 #include "pidtestsuite/combined_validation.h"
+#include "pidtestsuite/push_check.h"
 
 inline void tuningMenu() {
-    // 5 main choice buttons + HEALTH button + EXIT button
+    // 5 tools + EXIT in a 2-column grid, then PUSH CHECK across the bottom
     constexpr int NUM_BTNS = 7;
     UIButton btns[NUM_BTNS] = {
-        { 10,  60, 230, 95,  0x4488FF, "1. IMU",        "   VALIDATION"  },
-        {250,  60, 470, 95,  0xFF8800, "2. ANGULAR",    "   PID TUNING"  },
-        { 10, 115, 230, 150, 0x44CC44, "3. LATERAL",    "   PID TUNING"  },
-        {250, 115, 470, 150, 0xCC44FF, "4. COMBINED",   "   VALIDATION"  },
-        { 10, 170, 230, 205, 0x44FFCC, "5. HEALTH",     "   CHECK"       },
-        {250, 170, 470, 205, 0xFF4444, "6. EXIT",       "   MENU"        },
+        { 10,  60, 230,  92, 0x4488FF, "1. IMU VALIDATION",      "" },
+        {250,  60, 470,  92, 0xFF8800, "2. ANGULAR PID TUNING",  "" },
+        { 10, 102, 230, 134, 0x44CC44, "3. LATERAL PID TUNING",  "" },
+        {250, 102, 470, 134, 0xCC44FF, "4. COMBINED VALIDATION", "" },
+        { 10, 144, 230, 176, 0x44FFCC, "5. HEALTH CHECK",        "" },
+        {250, 144, 470, 176, 0xFF4444, "6. EXIT MENU",           "" },
+        { 10, 186, 470, 218, 0x2266AA, "7. PUSH CHECK: push the robot by hand to test the odom pod", "" },
     };
 
     auto drawMenu = [&]() {
@@ -36,8 +38,7 @@ inline void tuningMenu() {
         drawButtonArray(btns, NUM_BTNS);
 
         pros::screen::set_pen(0x888888);
-        pros::screen::print(TEXT_SMALL, 5, 205, "Logs saved to SD card after each run.");
-        pros::screen::print(TEXT_SMALL, 5, 222, "Update drive.cpp with final PID values.");
+        pros::screen::print(TEXT_SMALL, 5, 224, "Logs go to the SD card. Copy final PIDs into drive.cpp.");
     };
 
     // Controller navigation state
@@ -70,9 +71,9 @@ inline void tuningMenu() {
             
             // Controller display (always update)
             controller.print(0, 0, "[%d] Tuning Menu", selectedBtn + 1);
-            controller.print(1, 0, "Sel: %s", selectedBtn < 6 ? btns[selectedBtn].label1 : "EXIT");
+            controller.print(1, 0, "Sel: %s", selectedBtn < 6 ? btns[selectedBtn].label1 : "PUSH CHECK");
 
-            // Handle controller navigation (3x2 grid)
+            // Handle controller navigation (3x2 grid + bottom row)
             uint32_t now = pros::millis();
             if (now - lastNavTime > 120) {  // 120ms debounce
                 int prevBtn = selectedBtn;
@@ -80,7 +81,7 @@ inline void tuningMenu() {
                     selectedBtn = (selectedBtn > 1) ? selectedBtn - 2 : selectedBtn;
                     lastNavTime = now;
                 } else if (controller.get_digital(DIGITAL_DOWN)) {
-                    selectedBtn = (selectedBtn < 4) ? selectedBtn + 2 : selectedBtn;
+                    selectedBtn = (selectedBtn < 4) ? selectedBtn + 2 : 6;
                     lastNavTime = now;
                 } else if (controller.get_digital(DIGITAL_LEFT)) {
                     selectedBtn = (selectedBtn % 2 == 1) ? selectedBtn - 1 : selectedBtn;
@@ -303,6 +304,14 @@ inline void tuningMenu() {
                 // Clear input state and reset menu
                 drainTouch();
                 screenDirty = true;  // Force menu redraw
+                pros::delay(300);
+                break;
+
+            case 6:
+                // Hand-push odom check (shows its own result, so no countdown)
+                handPushCheck();
+                controller.clear_line(0);
+                screenDirty = true;
                 pros::delay(300);
                 break;
 
