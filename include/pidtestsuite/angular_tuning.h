@@ -1254,10 +1254,12 @@ inline void guidedAngularPIDTuning() {
         }
 
         // ─── ENFORCE HARDWARE LIMITS ───
-        const double MIN_KD = 15.0;  // Don't reduce damping below hardware threshold
+        // Don't tune damping below 15, or below the session's first kD if that was lower.
+        // EXIT restores the original gains, so the floor must not touch them.
+        const double MIN_KD = std::min(15.0, kdHistory[0]);
         if (workingKP < 0.5) workingKP = 0.5;
         if (workingKP > 20.0) workingKP = 20.0;
-        if (workingKD < MIN_KD) {
+        if (!exited && workingKD < MIN_KD) {
             workingKD = MIN_KD;  // Enforce minimum damping
             char kdFloorMsg[80];
             snprintf(kdFloorMsg, sizeof(kdFloorMsg), 
