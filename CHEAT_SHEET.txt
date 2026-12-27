@@ -1,0 +1,171 @@
+# PID Tuning Cheat Sheet - One Page
+
+## 4-Step Workflow (Print This!)
+
+```
+┌──────────────────────────────────────────────────────┐
+│ Step 1: IMU Validation                               │
+├──────────────────────────────────────────────────────┤
+│ Menu → "1. IMU VALIDATION"                           │
+│ Place robot flat, pointing straight                  │
+│ ✓ Pass if: heading errors < 2°                       │
+│ ✗ Fail if: large errors or timeouts                  │
+└──────────────────────────────────────────────────────┘
+                         ↓
+┌──────────────────────────────────────────────────────┐
+│ Step 2: Lateral (Straight-Line) PID Tuning           │
+├──────────────────────────────────────────────────────┤
+│ Menu → "3. LATERAL PID TUNING"                       │
+│ Clear 6-foot straight path                           │
+│                                                      │
+│ Observation Buttons:                                 │
+│ [1] OVERSHOOT   → decrease kP                        │
+│ [2] UNDERSHOOT  → increase kP                        │
+│ [3] OSCILLATES  → decrease kD                        │
+│ [4] TOO SLOW    → increase kP/kD                     │
+│ [5] TOO AGGRO   → decrease kP/kD                     │
+│ [6] LOOKS GOOD  → test complete ✓                    │
+│                                                      │
+│ ☞ WRITE DOWN when you see "FINAL: kP = X.XX kD = X" │
+│   Lateral:  kP = ____    kD = ____                   │
+└──────────────────────────────────────────────────────┘
+                         ↓
+┌──────────────────────────────────────────────────────┐
+│ Step 3: Angular (Rotation) PID Tuning                │
+├──────────────────────────────────────────────────────┤
+│ Menu → "2. ANGULAR PID TUNING"                       │
+│ Clear 4×4 foot area (robot spins in place)           │
+│                                                      │
+│ Observation Buttons: (Same as Step 2)                │
+│ [1] OVERSHOOT   → decrease kP                        │
+│ [2] UNDERSHOOT  → increase kP                        │
+│ [3] OSCILLATES  → decrease kD                        │
+│ [4] TOO SLOW    → increase kP/kD                     │
+│ [5] TOO AGGRO   → decrease kP/kD                     │
+│ [6] LOOKS GOOD  → test complete ✓                    │
+│                                                      │
+│ ☞ WRITE DOWN when you see "FINAL: kP = X.XX kD = X" │
+│   Angular:   kP = ____    kD = ____                  │
+└──────────────────────────────────────────────────────┘
+                         ↓
+┌──────────────────────────────────────────────────────┐
+│ Step 4: Combined Validation (NEW!)                   │
+├──────────────────────────────────────────────────────┤
+│ Menu → "4. COMBINED VALIDATION"                      │
+│                                                      │
+│ SCREEN: "PID VALUES INPUT"                           │
+│ ┌─────────────────────────────────────────────────┐  │
+│ │ Enter PID values from your tuning sessions      │  │
+│ │                                                 │  │
+│ │ Lateral: kP=4.50  kD=12.00  [EDIT LATERAL]    │  │
+│ │ Angular: kP=4.50  kD=16.00  [EDIT ANGULAR]    │  │
+│ │                                                 │  │
+│ │ [CONFIRM VALUES] [SKIP/USE DEFAULTS]          │  │
+│ └─────────────────────────────────────────────────┘  │
+│                                                      │
+│ INPUT BUTTONS for each value:                        │
+│ [INC]   +0.5 step                                     │
+│ [DEC]   -0.5 step                                     │
+│ [+0.1]  fine adjust up                               │
+│ [-0.1]  fine adjust down                             │
+│ [CONFIRM] save this value & next                     │
+│                                                      │
+│ ☞ Tap [EDIT LATERAL]                                 │
+│   Enter: Lateral kP = (from Step 2) [CONFIRM]        │
+│   Enter: Lateral kD = (from Step 2) [CONFIRM]        │
+│                                                      │
+│ ☞ Tap [EDIT ANGULAR]                                 │
+│   Enter: Angular kP = (from Step 3) [CONFIRM]        │
+│   Enter: Angular kD = (from Step 3) [CONFIRM]        │
+│                                                      │
+│ ☞ Tap [CONFIRM VALUES]                               │
+│ Runs 7 tests with YOUR values:                        │
+│  • 24" L-shapes (left & right)                        │
+│  • 24" squares (CW & CCW)                             │
+│  • 48" L-shapes (left & right)                        │
+│  • 120×48 rectangle                                   │
+│                                                      │
+│ RESULTS CHECK:                                        │
+│ ✓ Good if:  pos err < 2",  angle err < 3°            │
+│ ✗ Poor if:  pos err > 4",  angle err > 6°            │
+│                                                      │
+│ If poor → Re-run Step 2 or 3 and re-tune             │
+│ If good → Use in your code! 🎉                        │
+└──────────────────────────────────────────────────────┘
+```
+
+---
+
+## Quick Value Ranges
+
+| Parameter | Min  | Max  | Typical |
+|-----------|------|------|---------|
+| Lateral kP| 0.5  | 10.0 | 2.5-4.5 |
+| Lateral kD| 2.0  | 25.0 | 8-12    |
+| Angular kP| 0.5  | 10.0 | 3-5     |
+| Angular kD| 2.0  | 30.0 | 12-18   |
+
+---
+
+## Blank Space for Your Values
+
+```
+═══════════════════════════════════════════════════════
+STEP 2 RESULTS (Lateral Tuning)
+═══════════════════════════════════════════════════════
+
+Lateral kP = ________________________
+
+Lateral kD = ________________________
+
+
+═══════════════════════════════════════════════════════
+STEP 3 RESULTS (Angular Tuning)
+═══════════════════════════════════════════════════════
+
+Angular kP = ________________________
+
+Angular kD = ________________________
+
+
+═══════════════════════════════════════════════════════
+STEP 4 RESULTS (Combined Validation)
+═══════════════════════════════════════════════════════
+
+Position Error (avg): ________________________
+
+Angle Error (avg): ________________________
+
+Pass? □ YES (use in code)  □ NO (re-tune Steps 2-3)
+```
+
+---
+
+## Troubleshooting Quick Ref
+
+| Problem | Solution |
+|---------|----------|
+| IMU validation fails | Calibrate IMU on flat surface |
+| Lateral tuning won't converge | Check wheel traction; reduce starting kP |
+| Angular tuning oscillates | Increase kD value |
+| Combined test: high pos error | Increase lateral kP |
+| Combined test: high angle error | Increase angular kP |
+| Right turns worse than left | Check for mechanical asymmetry |
+| Test 7 (long) much worse | Wheel slip over distance |
+
+---
+
+## Final Checklist
+
+- [ ] Step 1: IMU validation passes
+- [ ] Step 2: Lateral tuning complete - wrote down **kP** and **kD**
+- [ ] Step 3: Angular tuning complete - wrote down **kP** and **kD**
+- [ ] Step 4: Combined test - entered your values
+- [ ] Step 4: All 7 tests completed
+- [ ] Step 4: Results show: pos err < 2", angle err < 3°
+- [ ] Updated drive.cpp with final PID values
+- [ ] Saved CSV logs for reference
+
+---
+
+**Print this page and keep it during tuning! 📋**
