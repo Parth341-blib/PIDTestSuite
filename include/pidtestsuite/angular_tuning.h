@@ -705,6 +705,7 @@ inline void guidedAngularPIDTuning() {
     // ─── MAIN TUNING LOOP ───────────────────────────────────────────
     bool done = false;
     bool exited = false;
+    bool accepted = false;  // LOOKS GOOD ended the session
     
     // NOW open the log file with the user's chosen values
     openLogFile();
@@ -1235,6 +1236,7 @@ inline void guidedAngularPIDTuning() {
                 break;
             }
             case 5:
+                accepted = done;
                 actionMsg = done ? "TUNING COMPLETE - values accepted"
                                  : "LOOKS GOOD - repeating with the same gains to confirm";
                 break;
@@ -1473,6 +1475,17 @@ inline void guidedAngularPIDTuning() {
         }
     }
 
+    // Ran out of rounds without accepting: the last adjustment was never tested,
+    // so finish on the best gains that were.
+    bool usedBestRound = false;
+    if (!exited && !accepted && bestRoundFound > 0) {
+        workingKP = bestKPFound;
+        workingKD = bestKDFound;
+        usedBestRound = true;
+        logEvent("USED_BEST_ROUND", bestRoundFound, workingKP, workingKD, 0, 0, 0, bestErrorFound,
+                 "No round was accepted - finishing on the best tested gains");
+    }
+
     applyPID();
 
     // SESSION SUMMARY LOG
@@ -1656,7 +1669,12 @@ inline void guidedAngularPIDTuning() {
         
         // UI FIX: Show BEST round recommendation (NEW)
         double bestToCurrent = lastErr - bestErrorFound;
-        if (bestToCurrent > 0.1) {
+        if (usedBestRound) {
+            pros::screen::set_pen(0xFFFF00);
+            pros::screen::print(TEXT_SMALL, 5, 104,
+                "Not accepted: using BEST round %d (err=%.3f)",
+                bestRoundFound, bestErrorFound);
+        } else if (bestToCurrent > 0.1) {
             // Error degraded significantly from best round
             pros::screen::set_pen(0xFF6600);  // Orange warning
             pros::screen::print(TEXT_SMALL, 5, 104,

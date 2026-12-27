@@ -575,7 +575,8 @@ inline void guidedLateralPIDTuning() {
                 if (!pushAfter) pros::delay(1000); // extra settle time
                 lemlib::Pose p2 = chassis.getPose();
                 double returnErr = std::sqrt(p2.x * p2.x + p2.y * p2.y);
-                if (p2.y > 0.5) roundShortMoves++;       // reverse move: short means y > 0
+                if (pushAfter) {}  // stopped by SKIP: says nothing about the gains
+                else if (p2.y > 0.5) roundShortMoves++;       // reverse move: short means y > 0
                 else if (p2.y < -0.5) roundLongMoves++;
                 uint32_t revTime = rAfter - rBefore;
                 bool revTimedOut = revTime >= (uint32_t)revTimeout;
@@ -1235,6 +1236,7 @@ inline void guidedLateralPIDTuning() {
     // ─── MAIN TUNING LOOP ───────────────────────────────────────────
     bool done = false;
     bool exited = false;
+    bool accepted = false;  // LOOKS GOOD ended the session
     for (int round = 1; round <= MAX_ROUNDS && !done; round++) {
         applyPID();
         
@@ -1859,6 +1861,8 @@ inline void guidedLateralPIDTuning() {
                     meetsStabilityGoal = true;
                 }
                 
+                accepted = meetsStabilityGoal;
+                
                 // Tertiary goal: reached max rounds, use best round found
                 if (round >= MAX_ROUNDS) {
                     meetsStabilityGoal = true;
@@ -1866,7 +1870,8 @@ inline void guidedLateralPIDTuning() {
                 
                 if (meetsStabilityGoal) {
                     done = true;
-                    actionMsg = "TUNING COMPLETE - stability criteria met";
+                    actionMsg = accepted ? "TUNING COMPLETE - values accepted"
+                                         : "MAX ROUNDS - using best round";
                 } else if (!enoughTests) {
                     // Looks good so far, but do not adjust on so few tests
                     snprintf(actionBuf, sizeof(actionBuf),
@@ -2131,6 +2136,17 @@ inline void guidedLateralPIDTuning() {
         }
     }
 
+    // Ran out of rounds without accepting: the last adjustment was never tested,
+    // so finish on the best gains that were.
+    bool usedBestRound = false;
+    if (!exited && !accepted && bestRoundFound > 0) {
+        workingKP = bestKPFound;
+        workingKD = bestKDFound;
+        usedBestRound = true;
+        logEvent("USED_BEST_ROUND", bestRoundFound, workingKP, workingKD, 0, 0, 0, bestErrorFound,
+                 "No round was accepted - finishing on the best tested gains");
+    }
+
     applyPID();
 
     // ─── SESSION SUMMARY LOG ────────────────────────────────────────
@@ -2335,7 +2351,12 @@ inline void guidedLateralPIDTuning() {
         double lastErr = avgErrHistory[totalRounds - 1];
         double bestToCurrent = lastErr - bestErrorFound;
         
-        if (bestToCurrent > 0.1) {
+        if (usedBestRound) {
+            pros::screen::set_pen(0xFFFF00);
+            pros::screen::print(TEXT_SMALL, 5, 88,
+                "Not accepted: using BEST round %d (err=%.2f\")",
+                bestRoundFound, bestErrorFound);
+        } else if (bestToCurrent > 0.1) {
             // Current is significantly worse than best round
             pros::screen::set_pen(0xFF6600);  // Orange warning
             pros::screen::print(TEXT_SMALL, 5, 88,
