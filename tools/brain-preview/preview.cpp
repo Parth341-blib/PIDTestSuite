@@ -1,23 +1,30 @@
 // Shows the tuner's brain screens on a computer. See README.md.
 //   brain-preview shots <folder>   save a picture of every screen and check the layout
 //   brain-preview live [port]      use the screens in a web browser
+// "make web" compiles this file into a web page instead, which needs neither.
 #include "pidtestsuite/tuning_menu.h"
 #include "screen.h"
 
-#include <arpa/inet.h>
 #include <atomic>
 #include <chrono>
 #include <cstdarg>
-#include <csignal>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <mutex>
-#include <netinet/in.h>
 #include <set>
-#include <sys/socket.h>
+#include <sstream>
 #include <thread>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#else
+#include <arpa/inet.h>
+#include <csignal>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #include <unistd.h>
+#endif
 
 // ─── THE PRETEND ROBOT ──────────────────────────────────────────────────────
 pros::Controller controller(pros::E_CONTROLLER_MASTER);
@@ -75,8 +82,13 @@ std::function<void()> onTick;  // shots mode: plays the operator
 uint32_t pros::millis() { return clockMs; }
 void pros::delay(uint32_t ms) {
     if (live) {
+#ifdef __EMSCRIPTEN__
+        emscripten_sleep(ms);  // lets the page redraw and handle clicks
+        clockMs = (uint32_t)emscripten_get_now();
+#else
         std::this_thread::sleep_for(std::chrono::milliseconds(ms));
         clockMs += ms;
+#endif
         return;
     }
     for (uint32_t left = ms; left > 0;) {
@@ -140,6 +152,7 @@ void lemlib::Chassis::cancelMotion() { from = to = getPose(); moveMs = 0; }
 bool lemlib::Chassis::isInMotion() { return moveMs && pros::millis() - moveStart < moveMs; }
 void lemlib::Chassis::waitUntilDone() { while (isInMotion()) pros::delay(10); }
 
+#ifndef __EMSCRIPTEN__
 // ─── SHOTS: PLAY EACH TOOL AND PHOTOGRAPH EVERY SCREEN ──────────────────────
 namespace {
 
@@ -325,30 +338,15 @@ int shots(const std::string& folder) {
 }
 
 // ─── LIVE: USE THE SCREENS IN A WEB BROWSER ─────────────────────────────────
-const char* const PAGE = R"HTML(<!doctype html><meta charset="utf-8"><title>Brain preview</title>
-<style>body{background:#1b1d21;color:#ddd;font:15px system-ui;display:grid;place-items:center;gap:14px;margin:24px}
-#brain{border-radius:10px;overflow:hidden;border:10px solid #333}#bar{background:#09c;height:64px}
-img{display:block;width:960px;height:480px;image-rendering:pixelated;touch-action:none;user-select:none}
-#lcd{font:16px monospace;background:#c8d6c0;color:#111;padding:8px 12px;width:20em;min-height:3.6em;white-space:pre;overflow:hidden}
-button{font:inherit;padding:8px 14px}</style>
-<div id="brain"><div id="bar"></div><img id="s" draggable="false" alt="Brain screen"></div>
-<div>Controller: <button data-b="10">Up</button> <button data-b="11">Down</button> <button data-b="12">Left</button>
-<button data-b="13">Right</button> <button data-b="17">A</button> <button data-b="15">B</button> <button data-b="14">X</button></div>
-<div id="lcd"></div><div>Click the screen to touch it. Arrow keys, A, B and X work too.</div>
-<script>
-const s=document.getElementById('s'),post=u=>fetch(u,{method:'POST'});
-const at=e=>{const r=s.getBoundingClientRect();return `x=${Math.floor((e.clientX-r.left)/r.width*480)}&y=${Math.floor((e.clientY-r.top)/r.height*240)}`};
-s.onpointerdown=e=>{s.setPointerCapture(e.pointerId);post('/touch?down=1&'+at(e))};
-s.onpointerup=s.onpointercancel=e=>post('/touch?down=0&'+at(e));
-for(const b of document.querySelectorAll('button')){b.onpointerdown=()=>post('/key?down=1&b='+b.dataset.b);
-b.onpointerup=b.onpointerleave=()=>post('/key?down=0&b='+b.dataset.b)}
-const keys={ArrowUp:10,ArrowDown:11,ArrowLeft:12,ArrowRight:13,a:17,b:15,x:14};
-onkeydown=e=>{if(keys[e.key]&&!e.repeat){post('/key?down=1&b='+keys[e.key]);e.preventDefault()}};
-onkeyup=e=>{if(keys[e.key])post('/key?down=0&b='+keys[e.key])};
-(async function loop(){try{const r=await fetch('/screen');const b=await r.blob();const old=s.src;s.src=URL.createObjectURL(b);
-await s.decode();if(old)URL.revokeObjectURL(old);document.getElementById('lcd').textContent=await (await fetch('/lcd')).text()}catch(e){}
-setTimeout(loop,60)})();
-</script>)HTML";
+std::string page() {
+    std::ifstream file("page.html");
+    if (!file) { fprintf(stderr, "run this from tools/brain-preview\n"); exit(2); }
+    std::stringstream text;
+    text << file.rdbuf();
+    std::string html = text.str(), slot = "{{{ SCRIPT }}}";  // only "make web" fills this
+    size_t at = html.find(slot);
+    return at == std::string::npos ? html : html.erase(at, slot.size());
+}
 
 int number(const std::string& url, const std::string& name) {
     for (const char* sep : {"?", "&"}) {
@@ -369,6 +367,7 @@ void serve(int port) {
         perror("cannot open the port");
         exit(2);
     }
+    const std::string home = page();
     printf("Open http://localhost:%d in a browser. Press Ctrl+C to stop.\n", port);
     fflush(stdout);
     while (true) {
@@ -386,7 +385,7 @@ void serve(int port) {
         std::string type = "text/plain; charset=utf-8", body;
         {
             std::lock_guard<std::recursive_mutex> g(lock);
-            if (url == "/") { type = "text/html"; body = PAGE; }
+            if (url == "/") { type = "text/html"; body = home; }
             else if (url == "/screen") { type = "image/png"; auto p = preview::png(); body.assign(p.begin(), p.end()); }
             else if (url == "/lcd") body = controllerLines[0] + "\n" + controllerLines[1] + "\n" + controllerLines[2];
             else if (url.rfind("/touch", 0) == 0) touchAt(number(url, "x"), number(url, "y"), number(url, "down"));
@@ -420,3 +419,29 @@ int main(int argc, char** argv) {
     fprintf(stderr, "usage: %s shots <folder> | live [port]\n", argv[0]);
     return 2;
 }
+
+#else
+// ─── WEB: THE TUNER RUNS INSIDE THE PAGE ────────────────────────────────────
+extern "C" {
+EMSCRIPTEN_KEEPALIVE void brain_touch(int x, int y, int down) { touchAt(x, y, down); }
+EMSCRIPTEN_KEEPALIVE void brain_key(int button, int down) { press(button, down); }
+EMSCRIPTEN_KEEPALIVE const uint8_t* brain_pixels() {
+    static std::vector<uint8_t> image;
+    image = preview::rgba();
+    return image.data();
+}
+EMSCRIPTEN_KEEPALIVE const char* brain_lcd() {
+    static std::string text;
+    text = controllerLines[0] + "\n" + controllerLines[1] + "\n" + controllerLines[2];
+    return text.c_str();
+}
+}
+
+int main() {
+    live = true;
+    while (true) {
+        tuningMenu();
+        pros::delay(4000);
+    }
+}
+#endif

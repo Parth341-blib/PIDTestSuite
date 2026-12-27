@@ -4,16 +4,25 @@ Shows the tuner's V5 brain screens on your computer, so you can check a change
 without downloading to the robot. It compiles the real code in
 `include/pidtestsuite`, with stand-ins for PROS and LemLib in `fake/`.
 
-You need a C++ compiler and `make`. On a Mac, run `xcode-select --install` once.
-On Windows, use WSL. You do not need the PROS toolchain.
-
 ## Use the screens in a browser
+
+**Windows, or no tools installed:** open `brain-preview.html` in Chrome, Edge or
+Firefox. The whole preview is inside that one file. It is built from this code
+with `make web`, which needs [Emscripten](https://emscripten.org) (on Ubuntu,
+`sudo apt install emscripten`) and saves it in `build/`. The page does not
+follow your edits, so build it again after you change the code.
+
+**Mac, Linux or WSL:** you need only a C++ compiler and `make`. On a Mac, run
+`xcode-select --install` once.
 
     cd tools/brain-preview
     make live
 
-Open http://localhost:8080. Click the picture to touch the screen. Use the
-buttons, or the arrow keys, A, B and X, for the controller. Stop with Ctrl+C.
+Then open http://localhost:8080. Stop with Ctrl+C.
+
+Click the picture to touch the screen. Use the buttons, or the arrow keys, A, B
+and X, for the controller. Reload the page to start over (`make web`), or
+restart `make live`.
 
 ## Check every screen
 

@@ -31,6 +31,7 @@ std::string layoutKey();                      // same screen, different numbers 
 bool changedSince(uint64_t& marker);
 void onErase(void (*callback)());             // called just before the screen is cleared
 std::vector<uint8_t> png();
+std::vector<uint8_t> rgba();                  // 4 bytes per pixel, for a web page canvas
 bool savePng(const std::string& path);
 
 }  // namespace preview

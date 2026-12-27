@@ -85,6 +85,14 @@ static void chunk(std::vector<uint8_t>& out, const char* type, const std::vector
     put32(out, crc ^ 0xFFFFFFFFu);
 }
 
+std::vector<uint8_t> rgba() {
+    std::vector<uint8_t> out;
+    out.reserve(WIDTH * HEIGHT * 4);
+    for (uint32_t p : pixels)
+        for (uint8_t v : {uint8_t(p >> 16), uint8_t(p >> 8), uint8_t(p), uint8_t(255)}) out.push_back(v);
+    return out;
+}
+
 // PNG without compression, so the preview needs no image library.
 std::vector<uint8_t> png() {
     std::vector<uint8_t> raw;

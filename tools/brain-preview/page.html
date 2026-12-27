@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Brain preview</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{background:#1b1d21;color:#ddd;font:15px system-ui;display:grid;justify-items:center;gap:14px;margin:0;padding:24px 12px}
+#brain{box-sizing:border-box;width:min(980px,100%);border-radius:10px;overflow:hidden;border:10px solid #333}#bar{background:#09c;aspect-ratio:480/32}
+canvas{display:block;width:100%;aspect-ratio:2;image-rendering:pixelated;touch-action:none;user-select:none}
+#lcd{box-sizing:border-box;font:16px monospace;background:#c8d6c0;color:#111;padding:8px 12px;width:20em;max-width:100%;min-height:4.8em;white-space:pre;overflow:hidden}
+#keys{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+button{font:inherit;padding:8px 14px;touch-action:none}
+@media(max-width:600px){canvas{image-rendering:auto}}</style>
+<div id="brain"><div id="bar"></div><canvas id="s" width="480" height="240" aria-label="Brain screen"></canvas></div>
+<div id="keys">Controller: <button data-b="10">Up</button> <button data-b="11">Down</button> <button data-b="12">Left</button>
+<button data-b="13">Right</button> <button data-b="17">A</button> <button data-b="15">B</button> <button data-b="14">X</button></div>
+<div id="lcd"></div>
+<div>Click the screen to touch it. Arrow keys, A, B and X work too. The robot is pretend, so the numbers are made up.</div>
+<script>
+const s=document.getElementById('s'),g=s.getContext('2d'),lcd=document.getElementById('lcd');
+// "make web" puts the tuner inside this page. "make live" runs it in a local server instead.
+const inPage='WEB_BUILD'==='yes';
+const post=u=>fetch(u,{method:'POST'});
+const touch=(x,y,down)=>inPage?ready&&Module._brain_touch(x,y,down):post(`/touch?down=${down}&x=${x}&y=${y}`);
+const key=(b,down)=>inPage?ready&&Module._brain_key(b,down):post(`/key?down=${down}&b=${b}`);
+let ready=false;
+var Module={onRuntimeInitialized(){ready=true}};
+const at=e=>{const r=s.getBoundingClientRect();return [Math.floor((e.clientX-r.left)/r.width*480),Math.floor((e.clientY-r.top)/r.height*240)]};
+s.onpointerdown=e=>{s.setPointerCapture(e.pointerId);touch(...at(e),1)};
+s.onpointerup=s.onpointercancel=e=>touch(...at(e),0);
+for(const b of document.querySelectorAll('button')){b.onpointerdown=()=>key(+b.dataset.b,1);
+b.onpointerup=b.onpointerleave=()=>key(+b.dataset.b,0)}
+const keys={ArrowUp:10,ArrowDown:11,ArrowLeft:12,ArrowRight:13,a:17,b:15,x:14};
+onkeydown=e=>{const k=keys[e.key]||keys[e.key.toLowerCase()];if(k&&!e.repeat&&!e.ctrlKey&&!e.metaKey){key(k,1);e.preventDefault()}};
+onkeyup=e=>{const k=keys[e.key]||keys[e.key.toLowerCase()];if(k)key(k,0)};
+async function draw(){
+  if(inPage){
+    if(!ready)return;
+    const p=Module._brain_pixels();
+    g.putImageData(new ImageData(new Uint8ClampedArray(HEAPU8.subarray(p,p+480*240*4)),480,240),0,0);
+    lcd.textContent=UTF8ToString(Module._brain_lcd());
+  }else{
+    g.drawImage(await createImageBitmap(await (await fetch('/screen')).blob()),0,0);
+    lcd.textContent=await (await fetch('/lcd')).text();
+  }
+}
+(async function loop(){try{await draw()}catch(e){}setTimeout(loop,60)})();
+</script>
+{{{ SCRIPT }}}
+</html>
