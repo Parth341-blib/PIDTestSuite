@@ -63,9 +63,18 @@ inline void combinedPIDValidation() {
     double totalMoveDist = 0;
 
     // ─── INTERACTIVE PID VALUE INPUT ────────────────────────────────
-    // User provides KP/KD values from their tuning sessions
-    double lateralKP = 4.5, lateralKD = 12.0;
-    double angularKP = 4.5, angularKD = 16.0;
+    // Start from the gains in use now (the tuners store their results here).
+    // The user can still edit them below.
+    double lateralKP = lateral_controller.kP, lateralKD = lateral_controller.kD;
+    double angularKP = angular_controller.kP, angularKD = angular_controller.kD;
+
+    // SKIP: drop any edits made on this screen and run with the gains in use now
+    auto useCurrentGains = [&]() {
+        lateralKP = lateral_controller.kP;
+        lateralKD = lateral_controller.kD;
+        angularKP = angular_controller.kP;
+        angularKD = angular_controller.kD;
+    };
     
     // Controller navigation state (outside the main loop)
     int selectedRow = 0, selectedCol = 0;  // Current selection
@@ -78,7 +87,7 @@ inline void combinedPIDValidation() {
         UIButton btnLatEdit = {10, 75, 230, 110, 0x44CCFF, "EDIT", "LATERAL"};
         UIButton btnAngEdit = {250, 75, 470, 110, 0xFFCC44, "EDIT", "ANGULAR"};
         UIButton btnConfirm = {10, 120, 230, 155, 0x44CC44, "CONFIRM", "VALUES"};
-        UIButton btnCancel = {250, 120, 470, 155, 0xFF4444, "SKIP/USE", "DEFAULTS"};
+        UIButton btnCancel = {250, 120, 470, 155, 0xFF4444, "SKIP/USE", "CURRENT GAINS"};
         
         // ─── SCREEN REDRAW (only when state changes) ───
         if (screenDirty) {
@@ -174,16 +183,16 @@ inline void combinedPIDValidation() {
         if (controller.get_digital_new_press(DIGITAL_A)) {
             if (selectedRow == 0 && selectedCol == 0) {
                 // Edit Lateral kP
-                if (inputDecimal("Lateral kP", 0.5, 10.0, lateralKP)) {
+                if (inputDecimal("Lateral kP", 0.3, 15.0, lateralKP)) {
                     // Edit Lateral kD
-                    inputDecimal("Lateral kD", 2.0, 25.0, lateralKD);
+                    inputDecimal("Lateral kD", 0.0, 60.0, lateralKD);
                 }
                 screenDirty = true;  // Redraw menu after returning from inputDecimal
             } else if (selectedRow == 0 && selectedCol == 1) {
                 // Edit Angular kP
-                if (inputDecimal("Angular kP", 0.5, 10.0, angularKP)) {
+                if (inputDecimal("Angular kP", 0.5, 20.0, angularKP)) {
                     // Edit Angular kD
-                    inputDecimal("Angular kD", 2.0, 30.0, angularKD);
+                    inputDecimal("Angular kD", 2.0, 80.0, angularKD);
                 }
                 screenDirty = true;  // Redraw menu after returning from inputDecimal
             } else if (selectedRow == 1 && selectedCol == 0) {
@@ -191,7 +200,8 @@ inline void combinedPIDValidation() {
                 pidInputComplete = true;
                 drainTouch();
             } else if (selectedRow == 1 && selectedCol == 1) {
-                // Use default values and start tests
+                // Use the current gains and start tests
+                useCurrentGains();
                 pidInputComplete = true;
                 drainTouch();
             }
@@ -199,14 +209,17 @@ inline void combinedPIDValidation() {
         
         // Handle button X (skip)
         if (controller.get_digital_new_press(DIGITAL_X)) {
+            useCurrentGains();
             pidInputComplete = true;
             drainTouch();
         }
         
         // Handle button B (go back)
         if (controller.get_digital_new_press(DIGITAL_B)) {
-            pidInputComplete = true;
+            // Leave without running any tests or changing any gains
+            if (lf) fclose(lf);
             drainTouch();
+            return;
         }
         
         // Handle touchscreen
@@ -216,18 +229,18 @@ inline void combinedPIDValidation() {
                 selectedRow = 0;
                 selectedCol = 0;
                 // Edit Lateral kP
-                if (inputDecimal("Lateral kP", 0.5, 10.0, lateralKP)) {
+                if (inputDecimal("Lateral kP", 0.3, 15.0, lateralKP)) {
                     // Edit Lateral kD
-                    inputDecimal("Lateral kD", 2.0, 25.0, lateralKD);
+                    inputDecimal("Lateral kD", 0.0, 60.0, lateralKD);
                 }
                 screenDirty = true;  // Redraw after returning from inputDecimal
             } else if (t.x >= btnAngEdit.x0 && t.x <= btnAngEdit.x1 && t.y >= btnAngEdit.y0 && t.y <= btnAngEdit.y1) {
                 selectedRow = 0;
                 selectedCol = 1;
                 // Edit Angular kP
-                if (inputDecimal("Angular kP", 0.5, 10.0, angularKP)) {
+                if (inputDecimal("Angular kP", 0.5, 20.0, angularKP)) {
                     // Edit Angular kD
-                    inputDecimal("Angular kD", 2.0, 30.0, angularKD);
+                    inputDecimal("Angular kD", 2.0, 80.0, angularKD);
                 }
                 screenDirty = true;  // Redraw after returning from inputDecimal
             } else if (t.x >= btnConfirm.x0 && t.x <= btnConfirm.x1 && t.y >= btnConfirm.y0 && t.y <= btnConfirm.y1) {
@@ -239,7 +252,8 @@ inline void combinedPIDValidation() {
             } else if (t.x >= btnCancel.x0 && t.x <= btnCancel.x1 && t.y >= btnCancel.y0 && t.y <= btnCancel.y1) {
                 selectedRow = 1;
                 selectedCol = 1;
-                // Use default values and start tests
+                // Use the current gains and start tests
+                useCurrentGains();
                 pidInputComplete = true;
                 drainTouch();
             }
