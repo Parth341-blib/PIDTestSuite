@@ -1477,9 +1477,9 @@ inline void guidedLateralPIDTuning() {
                 
                 // ERROR DEGRADATION: Reverse last adjustment and force different strategy
                 if (round >= 3) {
-                    // Restore to previous good state
-                    workingKP = (round >= 2) ? latKpStep(avgErrHistory[round - 2]) : workingKP;
-                    workingKD = (round >= 2) ? latKdStep(avgErrHistory[round - 2]) : workingKD;
+                    // Restore the gains the previous (better) round ran with
+                    workingKP = kpHistory[round - 2];
+                    workingKD = kdHistory[round - 2];
                     
                     // Force UNDERSHOOT strategy (opposite of OSCILLATES that caused spiral)
                     if (choice == 2) {  // If OSCILLATES classified, switch to UNDERSHOOT
