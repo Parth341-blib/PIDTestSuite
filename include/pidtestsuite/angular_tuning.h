@@ -2,6 +2,7 @@
 
 #include "pidtestsuite/common.h"
 #include "pidtestsuite/brain_ui.h"
+#include "pidtestsuite/push_check.h"
 
 inline void angularPIDTuning() {
     chassis.setPose(0, 0, 0);
@@ -145,6 +146,7 @@ inline void guidedAngularPIDTuning() {
     int choiceCounts[NUM_BUTTONS] = {};
     
     // Best round tracking (for Tier 3 improved logic)
+    bool bestHadEnoughTurns = false;
     int bestRoundFound = 0;
     double bestErrorFound = 999.0;
     double bestKPFound = workingKP;
@@ -182,6 +184,8 @@ inline void guidedAngularPIDTuning() {
     int roundOscillatingTurns = 0;  // NEW: Count of turns classified as OSCILLATES
     int roundTotalOvershoots = 0;   // NEW: Sum of all overshoot counts (total heading crossings)
     int roundTimeoutCount = 0;
+    int roundMeasuredTurns = 0;     // turns that were not skipped
+    bool skipFirstTurn = false;     // SKIP tapped on the screen between rounds
 
     auto runTurnRound = [&](int round, double& outAvgErr, double& outMaxErr) {
         constexpr int NUM_TURNS = 7;
@@ -196,6 +200,28 @@ inline void guidedAngularPIDTuning() {
             "Turn to 0 deg (full circle)"
         };
         double errors[NUM_TURNS] = {};
+        roundMeasuredTurns = 0;
+
+        // SKIP: leave turn s unmeasured and check the odom pod by hand instead.
+        // The IMU keeps tracking the heading, so later turns still aim correctly.
+        auto skipTurn = [&](int s, const char* when) {
+            turnVotes[s] = -1; // no vote
+            logEvent("TURN_SKIPPED", round, workingKP, workingKD, s + 1,
+                     targets[s], 0, 0, when);
+            handPushCheck();
+        };
+
+        // READY or SKIP before turn `next`. Returns true for SKIP. After a hand
+        // push somebody is at the robot, so it never starts by itself then.
+        auto promptNextTurn = [&](int next, bool afterPush) -> bool {
+            if (afterPush) pros::screen::erase();
+            pros::screen::set_pen(0xFFFF00);
+            uiPrint(TEXT_SMALL, 5, 128, "NEXT: %s", turnDescs[next]);
+            pros::screen::set_pen(0xAAAAAA);
+            uiPrint(TEXT_SMALL, 5, 146, "Hands OFF while it turns!");
+            controller.print(0, 0, "Next: %s", turnDescs[next]);
+            return waitReadyOrSkip(166, "Next turn", afterPush ? 0 : 10);
+        };
 
         // Log round start with current PID values
         logEvent("ROUND_START", round, workingKP, workingKD, 0, 0, 0, 0,
@@ -204,7 +230,16 @@ inline void guidedAngularPIDTuning() {
         chassis.setPose(0, 0, 0);
         pros::delay(200);
 
+        bool skipNext = skipFirstTurn;
+        skipFirstTurn = false;
         for (int s = 0; s < NUM_TURNS; s++) {
+            const bool lastTurn = (s == NUM_TURNS - 1);
+            if (skipNext) {
+                skipTurn(s, "skipped before the turn");
+                skipNext = !lastTurn && promptNextTurn(s + 1, true);
+                continue;
+            }
+
             pros::screen::erase();
             pros::screen::set_pen(0xFFFFFF);
             uiPrint(TEXT_MEDIUM, 5, 5,
@@ -215,7 +250,7 @@ inline void guidedAngularPIDTuning() {
             pros::screen::set_pen(0xFFFF00);
             uiPrint(TEXT_SMALL, 5, 48,
                 "Sampling IMU during turn...");
-            controller.print(0, 0, "R%d T%d/%d", round, s + 1, NUM_TURNS);
+            controller.print(0, 0, "R%d T%d/%d X=Skip", round, s + 1, NUM_TURNS);
             controller.print(1, 0, "%s", turnDescs[s]);
             
             // Open trajectory file for this turn (with round and kP/kD to avoid overwriting)
@@ -237,6 +272,7 @@ inline void guidedAngularPIDTuning() {
             bool wasOverTarget = false;
             float peakVelocity = 0;
 
+            SkipWatcher skipButton;
             uint32_t tBefore = pros::millis();
             chassis.turnToHeading(targets[s], 4000, {}, true);
 
@@ -244,6 +280,8 @@ inline void guidedAngularPIDTuning() {
             // another 300 ms so any coasting past the target is still seen.
             uint32_t finishedAt = 0;
             while (pros::millis() - tBefore < 4500 && numSamples < MAX_SAMPLES) {
+                if (skipButton.pressed()) break;
+
                 uint32_t now = pros::millis();
                 if (finishedAt == 0 && now - tBefore > 50 && !chassis.isInMotion()) finishedAt = now;
                 if (finishedAt != 0 && now - finishedAt >= 300) break;
@@ -283,10 +321,18 @@ inline void guidedAngularPIDTuning() {
             }
             chassis.cancelMotion();
 
+            if (skipButton.pressed()) {
+                closeTrajFile(s);
+                skipTurn(s, "stopped during the turn");
+                skipNext = !lastTurn && promptNextTurn(s + 1, true);
+                continue;
+            }
+
             uint32_t tAfter = (finishedAt != 0) ? finishedAt : pros::millis();
             lemlib::Pose p = chassis.getPose();
             double err = std::fabs(std::remainder(p.theta - targets[s], 360.0));
             errors[s] = err;
+            roundMeasuredTurns++;
 
             uint32_t elapsed = tAfter - tBefore;
             bool timedOut = elapsed >= 4000;
@@ -371,31 +417,7 @@ inline void guidedAngularPIDTuning() {
             // Close trajectory file for this turn
             closeTrajFile(s);
 
-            if (s < NUM_TURNS - 1) {
-                pros::screen::set_pen(0xFFFF00);
-                uiPrint(TEXT_SMALL, 5, 128,
-                    "NEXT: %s", turnDescs[s + 1]);
-                pros::screen::set_pen(0xAAAAAA);
-                uiPrint(TEXT_SMALL, 5, 146,
-                    "Hands OFF! Next turn in 10s (tap to skip)");
-                controller.print(0, 0, "Next: %s", turnDescs[s + 1]);
-
-                drainTouch();
-                bool skipped = false;
-                for (int sec = 10; sec > 0 && !skipped; sec--) {
-                    pros::screen::set_pen(0xFFFFFF);
-                    uiPrint(TEXT_SMALL, 5, 164,
-                        "Next in %d s...   ", sec);
-                    controller.print(1, 0, "Next in %ds (tap skip)", sec);
-                    for (int tick = 0; tick < 20 && !skipped; tick++) {
-                        pros::screen_touch_status_s_t t = pros::screen::touch_status();
-                        if (t.touch_status == pros::E_TOUCH_PRESSED) {
-                            skipped = true;
-                        }
-                        pros::delay(50);
-                    }
-                }
-            }
+            if (!lastTurn) skipNext = promptNextTurn(s + 1, false);
         }
 
         double totalErr = 0;
@@ -404,7 +426,7 @@ inline void guidedAngularPIDTuning() {
             totalErr += errors[i];
             if (errors[i] > outMaxErr) outMaxErr = errors[i];
         }
-        outAvgErr = totalErr / NUM_TURNS;
+        outAvgErr = (roundMeasuredTurns > 0) ? totalErr / roundMeasuredTurns : 0; // skipped turns do not count
 
         char summary[80];
         snprintf(summary, sizeof(summary), "avg=%.2f max=%.2f %s",
@@ -427,7 +449,7 @@ inline void guidedAngularPIDTuning() {
     uiPrint(TEXT_SMALL, 5, 118, "  5. You can override auto-detect or let it decide");
     uiPrint(TEXT_SMALL, 5, 133, "  6. Robot spins in place - no repositioning needed!");
     pros::screen::set_pen(0xFFFF00);
-    uiPrint(TEXT_SMALL, 5, 148, "  Hands OFF during turns! Don't touch the robot.");
+    uiPrint(TEXT_SMALL, 5, 148, "  Hands OFF during turns! SKIP (or X) stops the robot.");
     controller.print(0, 0, "Angular PID Tune");
 
     drainTouch();
@@ -724,13 +746,29 @@ inline void guidedAngularPIDTuning() {
         roundTimeoutCount = 0;
         runTurnRound(round, roundAvgErr, roundMaxErr);
 
+        if (roundMeasuredTurns == 0) {
+            // Nothing was measured, so an error of 0 here would look like a
+            // perfect round. Leave with the original values, like EXIT.
+            exited = true;
+            workingKP = startKP;
+            workingKD = startKD;
+            logEvent("ROUND_SKIPPED", round, workingKP, workingKD, 0, 0, 0, 0,
+                     "All turns skipped - original values restored");
+            break;
+        }
+        // With most turns skipped the errors are too thin to call tuning finished
+        const bool enoughTurns = roundMeasuredTurns * 2 >= 7;
+
         avgErrHistory[round - 1] = roundAvgErr;
         maxErrHistory[round - 1] = roundMaxErr;
         kpHistory[round - 1] = workingKP;
         kdHistory[round - 1] = workingKD;
 
         // Track best round found so far (TIER 3 enhancement)
-        if (roundAvgErr < bestErrorFound) {
+        // A round with most turns skipped never beats a properly measured one
+        if ((enoughTurns && !bestHadEnoughTurns) ||
+            (enoughTurns == bestHadEnoughTurns && roundAvgErr < bestErrorFound)) {
+            bestHadEnoughTurns = enoughTurns;
             bestErrorFound = roundAvgErr;
             bestRoundFound = round;
             bestKPFound = workingKP;
@@ -743,8 +781,8 @@ inline void guidedAngularPIDTuning() {
         uiPrint(TEXT_MEDIUM, 5, 5,
             "Round %d COMPLETE   kP=%.2f  kD=%.2f", round, workingKP, workingKD);
         uiPrint(TEXT_SMALL, 5, 30,
-            "All 7 turns done. Avg err: %.1f deg  Max err: %.1f deg",
-            roundAvgErr, roundMaxErr);
+            "%d of 7 turns run. Avg err: %.1f deg  Max err: %.1f deg",
+            roundMeasuredTurns, roundAvgErr, roundMaxErr);
         pros::screen::set_pen(roundMaxErr < 2.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
         uiPrint(TEXT_SMALL, 5, 48,
             "Overall: %s", roundMaxErr < 2.0 ? "PASS - turning well" : "NEEDS TUNING");
@@ -770,12 +808,14 @@ inline void guidedAngularPIDTuning() {
         // Calculate weighted vote counts for each classification
         double weightedVoteCounts[6] = {0, 0, 0, 0, 0, 0};
         for (int i = 0; i < 7; i++) {
-            weightedVoteCounts[turnVotes[i]] += turnWeights[i];
+            if (turnVotes[i] >= 0) weightedVoteCounts[turnVotes[i]] += turnWeights[i];
         }
         
         // Count raw votes for summary display
         int voteCounts[6] = {};
-        for (int i = 0; i < 7; i++) voteCounts[turnVotes[i]]++;
+        for (int i = 0; i < 7; i++) {
+            if (turnVotes[i] >= 0) voteCounts[turnVotes[i]]++; // -1 = skipped
+        }
         
         // IMPROVED: Stricter validation with consistency checks
         int autoChoice = 5;  // default
@@ -999,7 +1039,11 @@ inline void guidedAngularPIDTuning() {
         double errorDegradationFromBest = roundAvgErr - bestErrorFound;
         bool errorWorseThanBest = errorDegradationFromBest > 0.3;  // >0.3° worse than best
         
-        if (choice == 5) {  // LOOKS_GOOD selected
+        if (choice == 5 && !userChose && !enoughTurns) {
+            // Looks good so far, but do not finish by itself on so few turns
+            logEvent("INSIGHT", round, workingKP, workingKD, 0, 0, 0, roundAvgErr,
+                     "LOOKS GOOD, but too many turns were skipped - repeating with the same gains");
+        } else if (choice == 5) {  // LOOKS_GOOD selected
             if (userChose) {
                 done = true;  // the operator's decision is final
             } else if (round == 1) {
@@ -1197,6 +1241,7 @@ inline void guidedAngularPIDTuning() {
             case 5:
                 accepted = done;
                 actionMsg = done ? "TUNING COMPLETE - values accepted"
+                          : !enoughTurns ? "KEPT: too many turns skipped, repeating with the same values"
                                  : "LOOKS GOOD - repeating with the same gains to confirm";
                 break;
             case 6:
@@ -1432,7 +1477,7 @@ inline void guidedAngularPIDTuning() {
             uiPrint(TEXT_SMALL, 5, 146, "  3. Point it the SAME way   4. HANDS OFF");
             controller.print(0, 0, "kP%.2f kD%.2f", workingKP, workingKD);
 
-            waitForReady(172, "Next round");
+            skipFirstTurn = waitReadyOrSkip(172, "Next round", 30);
         }
     }
 

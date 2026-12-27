@@ -163,10 +163,13 @@ const std::map<std::string, int> buttonIds = {
     {"A", DIGITAL_A}, {"B", DIGITAL_B}, {"X", DIGITAL_X}, {"UP", DIGITAL_UP},
     {"DOWN", DIGITAL_DOWN}, {"LEFT", DIGITAL_LEFT}, {"RIGHT", DIGITAL_RIGHT}};
 
-// An exact match wins, so "READY" finds the button and not "Then press READY".
+// An exact match wins, then a button with its key ("READY (A)"), so "READY"
+// finds the button and not "Then press READY".
 const preview::Text* findText(const std::string& part) {
     for (const auto& t : preview::visibleText())
         if (t.text == part) return &t;
+    for (const auto& t : preview::visibleText())
+        if (t.text.rfind(part + " (", 0) == 0) return &t;
     for (const auto& t : preview::visibleText())
         if (t.text.find(part) != std::string::npos) return &t;
     return nullptr;
@@ -275,8 +278,8 @@ void playEverything() {
         play(("imu-" + tag).c_str(), r.second,
              {{"READY", "tap:READY", 99, 2500}, {"RE-RUN", "tap:RE-RUN", 2}, {"RE-RUN", "LEFT"}, {"RE-RUN", "tap:NEXT", 99}}, validateIMU);
         play(("angular-" + tag).c_str(), r.second,
-             {{"READY", "tap:READY", 99, 2500}, {"PID INPUT", "RIGHT"}, {"PID INPUT", "DOWN"}, {"PID INPUT", "LEFT"},
-              {"PID INPUT", "tap:START"}, {"tap to skip", "tap:NEXT", 999},
+             {{"READY", "tap:READY", 999, 2500}, {"PID INPUT", "RIGHT"}, {"PID INPUT", "DOWN"}, {"PID INPUT", "LEFT"},
+              {"PID INPUT", "tap:START"},
               {"Applying", "RIGHT", 2, 2000}, {"Applying", "UP"}, {"Applying", "tap:OVER"}, {"Applying", "tap:UNDER", 1, 2000},
               {"Applying", "tap:OSCIL", 1, 2000}, {"Applying", "tap:LOOKS", 99, 2000}}, guidedAngularPIDTuning);
         play(("lateral-" + tag).c_str(), r.second,
@@ -288,11 +291,15 @@ void playEverything() {
              {{"VALUES INPUT", "RIGHT"}, {"VALUES INPUT", "DOWN"}, {"VALUES INPUT", "LEFT"}, {"VALUES INPUT", "tap:CONFIRM"},
               {"READY", "tap:READY", 99, 2500}}, combinedPIDValidation);
     }
-    play("angular-exit", good, {{"READY", "tap:READY", 99, 2500}, {"PID INPUT", "tap:START"}, {"tap to skip", "tap:NEXT", 99},
+    play("angular-exit", good, {{"READY", "tap:READY", 99, 2500}, {"PID INPUT", "tap:START"},
                                 {"Applying", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
     play("lateral-skip", good, {{"READY", "tap:READY", 2, 2500}, {"PID INPUT", "tap:START"}, {"WATCH", "X", 1, 100},
                                 {"HAND-PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
                                 {"READY", "tap:READY", 99, 2500}, {"Applying", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
+    // SKIP once while the robot moves, then once on the READY screen after the push check
+    play("angular-skip", good, {{"READY", "tap:READY", 1, 2500}, {"PID INPUT", "tap:START"}, {"Running:", "X", 1, 100},
+                                {"HAND-PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
+                                {"READY", "tap:READY", 99, 2500}, {"Applying", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
     play("lateral-exit", good, {{"READY", "tap:READY", 99, 2500}, {"PID INPUT", "tap:START"},
                                 {"Applying", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
 }

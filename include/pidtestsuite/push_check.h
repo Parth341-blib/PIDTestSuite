@@ -246,13 +246,29 @@ public:
         controller.get_digital_new_press(DIGITAL_X);
         drawButton(SKIP_BUTTON);
     }
+    // Stays true once SKIP was tapped.
     bool pressed() {
         bool tap = taps.tapped(SKIP_BUTTON);
-        return controller.get_digital_new_press(DIGITAL_X) || tap;
+        bool key = controller.get_digital_new_press(DIGITAL_X);
+        skipped = skipped || tap || key;
+        return skipped;
+    }
+    // Waits for the current motion, or stops it on SKIP. Returns true for SKIP.
+    bool waitMotion() {
+        while (!pressed() && chassis.isInMotion()) pros::delay(10);
+        if (skipped) chassis.cancelMotion();
+        return skipped;
+    }
+    // Like pros::delay, but ends early on SKIP. Returns true for SKIP.
+    bool wait(int ms) {
+        uint32_t start = pros::millis();
+        while (!pressed() && pros::millis() - start < (uint32_t)ms) pros::delay(10);
+        return skipped;
     }
 
 private:
     TapReader taps;
+    bool skipped = false;
 };
 
 // Asks READY or SKIP before the robot drives. Returns true for SKIP.
