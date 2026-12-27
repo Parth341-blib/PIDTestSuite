@@ -234,3 +234,64 @@ inline PodVerdict handPushCheck() {
     logPushCheck(monitor);
     return monitor.verdict();
 }
+
+// ─── SKIP BUTTON ──────────────────────────────────────────────────────────
+// Same place on every screen, and away from READY so they are not mixed up.
+inline const UIButton SKIP_BUTTON = {190, 200, 325, 235, 0xCC2222, "SKIP (X)", "push by hand"};
+
+// Watches for SKIP while the robot is driving. Create one per motion.
+class SkipWatcher {
+public:
+    SkipWatcher() {
+        controller.get_digital_new_press(DIGITAL_X);
+        drawButton(SKIP_BUTTON);
+    }
+    bool pressed() {
+        bool tap = taps.tapped(SKIP_BUTTON);
+        return controller.get_digital_new_press(DIGITAL_X) || tap;
+    }
+
+private:
+    TapReader taps;
+};
+
+// Asks READY or SKIP before the robot drives. Returns true for SKIP.
+// With autoStartSec = 0 it waits for an answer, however long that takes.
+inline bool waitReadyOrSkip(int yPos, const char* message, int autoStartSec) {
+    UIButton btnReady = {340, 200, 475, 235, 0x44CC44, "READY (A)", ""};
+    drawButton(btnReady);
+    drawButton(SKIP_BUTTON);
+
+    controller.get_digital_new_press(DIGITAL_A);
+    controller.get_digital_new_press(DIGITAL_X);
+    TapReader taps;
+    uint32_t start = pros::millis();
+    int shownSec = -1;
+
+    while (true) {
+        int secLeft = autoStartSec - (int)((pros::millis() - start) / 1000);
+        if (autoStartSec > 0 && secLeft <= 0) return false;
+        if (autoStartSec == 0) secLeft = 0;
+        if (secLeft != shownSec) {
+            shownSec = secLeft;
+            pros::screen::set_pen(0xFFFFFF);
+            if (autoStartSec > 0) {
+                pros::screen::print(TEXT_MEDIUM, 5, yPos, "%s in %d s. READY or SKIP?   ", message, secLeft);
+            } else {
+                pros::screen::print(TEXT_MEDIUM, 5, yPos, "%s: tap READY or SKIP", message);
+            }
+            controller.print(1, 0, "A=Ready X=Skip ");
+        }
+
+        int x = 0, y = 0;
+        bool tap = taps.tapped(x, y);
+        if (controller.get_digital_new_press(DIGITAL_X) || (tap && TapReader::inside(SKIP_BUTTON, x, y))) {
+            return true;
+        }
+        if (controller.get_digital_new_press(DIGITAL_A) || (tap && TapReader::inside(btnReady, x, y))) {
+            pros::delay(300); // time to take the hand away
+            return false;
+        }
+        pros::delay(20);
+    }
+}

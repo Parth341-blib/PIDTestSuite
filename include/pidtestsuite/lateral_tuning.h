@@ -2,6 +2,7 @@
 
 #include "pidtestsuite/common.h"
 #include "pidtestsuite/brain_ui.h"
+#include "pidtestsuite/push_check.h"
 #include <vector>
 
 // Simple lateral PID test: drive 24" forward
@@ -113,6 +114,7 @@ inline void guidedLateralPIDTuning() {
     
     // Best round tracking (for accurate reporting of best performance)
     int bestRoundFound = 0;
+    bool bestHadEnoughTests = false;
     double bestErrorFound = 999.0;
     double bestMaxErrFound = 999.0;  // Option 3: two-tier selection (avgErr primary, maxErr secondary)
     double bestKPFound = workingKP;
@@ -321,6 +323,33 @@ inline void guidedLateralPIDTuning() {
     double roundPeakOvershoot = 0;  // max overshoot past target across all tests
     int roundOvershootTests = 0;    // how many tests had any overshoot
     int roundTimeoutTests = 0;      // how many tests timed out
+    bool skipFirstTest = false;     // SKIP tapped on the screen between rounds
+
+    // SKIP: leave test t unmeasured and check the odom pod by hand instead
+    auto skipTest = [&](int round, int t, const char* when) {
+        testVotes[t] = -1; // no vote
+        logEvent("TEST_SKIPPED", round, workingKP, workingKD, t + 1,
+                 tests[t].distance, 0, 0, when);
+        handPushCheck();
+    };
+
+    // Between sub-tests: reposition, then READY or SKIP. Returns true for SKIP.
+    // After a hand push somebody is holding the robot, so never auto-start then.
+    auto promptNextTest = [&](int next, bool afterPush) -> bool {
+        if (afterPush) pros::screen::erase();
+        pros::screen::set_pen(0x44CC44);
+        pros::screen::print(TEXT_MEDIUM, 5, 115,
+            "=== PICK UP ROBOT & RESET ===");
+        pros::screen::set_pen(0xFFFFFF);
+        pros::screen::print(TEXT_SMALL, 5, 138,
+            "1. Pick up  2. Tape mark  3. Point STRAIGHT  4. Set down");
+        pros::screen::set_pen(0xFFFF00);
+        pros::screen::print(TEXT_SMALL, 5, 155,
+            "NEXT TEST: %s  (kP=%.2f kD=%.2f)",
+            tests[next].desc, workingKP, workingKD);
+        controller.print(0, 0, "Next: %s", tests[next].desc);
+        return waitReadyOrSkip(178, "Next test", afterPush ? 0 : 30);
+    };
     auto runDriveRound = [&](int round, double& outAvgErr, double& outMaxErr) {
         double totalErr = 0, maxErr = 0;
         double totalDrift = 0, maxDrift = 0;
@@ -338,8 +367,17 @@ inline void guidedLateralPIDTuning() {
         logEvent("ROUND_START", round, workingKP, workingKD, 0, 0, 0, 0,
                  "Running all 8 drive tests");
 
+        bool skipNext = skipFirstTest;
+        skipFirstTest = false;
         for (int t = 0; t < NUM_TESTS; t++) {
             DriveTest& test = tests[t];
+            const bool lastTest = (t == NUM_TESTS - 1);
+
+            if (skipNext) {
+                skipTest(round, t, "skipped before the drive");
+                skipNext = !lastTest && promptNextTest(t + 1, true);
+                continue;
+            }
 
             // Show which sub-test is running
             pros::screen::erase();
@@ -352,7 +390,7 @@ inline void guidedLateralPIDTuning() {
             pros::screen::set_pen(0xFFFF00);
             pros::screen::print(TEXT_SMALL, 5, 48,
                 "WATCH: Does it go TOO FAR? STOP SHORT? WOBBLE?");
-            controller.print(0, 0, "R%d T%d/%d", round, t + 1, NUM_TESTS);
+            controller.print(0, 0, "R%d T%d/%d X=Skip", round, t + 1, NUM_TESTS);
             controller.print(1, 0, "%s", test.desc);
 
             chassis.setPose(0, 0, 0);
@@ -378,11 +416,20 @@ inline void guidedLateralPIDTuning() {
             bool wasOverTarget = false; // was Y beyond target in previous sample?
             float peakSpeed = 0;       // max Y velocity (in/s)
 
+            bool skipped = false; // SKIP tapped during the forward drive
+            bool pushAfter = false; // SKIP tapped during the reverse drive
+            SkipWatcher skipButton;
+
             uint32_t tBefore = pros::millis();
             chassis.moveToPoint(0, test.distance, timeout, fwdParams, true); // async=true
 
             // Poll position at ~20ms intervals until motion completes or timeout+500ms
             while (pros::millis() - tBefore < (uint32_t)(timeout + 500) && numPosSamples < MAX_POS_SAMPLES) {
+                if (skipButton.pressed()) {
+                    skipped = true;
+                    break;
+                }
+
                 lemlib::Pose sp = chassis.getPose();
                 float y = sp.y;
                 ySamples[numPosSamples] = y;
@@ -426,6 +473,13 @@ inline void guidedLateralPIDTuning() {
                 pros::delay(20);
             }
             chassis.cancelMotion(); // ensure motion is stopped
+
+            if (skipped) {
+                closeTrajFile(t);
+                skipTest(round, t, "stopped during the drive");
+                skipNext = !lastTest && promptNextTest(t + 1, true);
+                continue;
+            }
 
             uint32_t tAfter = pros::millis();
             pros::delay(300); // brief settle
@@ -508,9 +562,17 @@ inline void guidedLateralPIDTuning() {
                 revParams.maxSpeed = 80;
                 int revTimeout = (test.distance > 48) ? 8000 : (test.distance > 36) ? 6000 : 4000;
                 uint32_t rBefore = pros::millis();
-                chassis.moveToPoint(0, 0, revTimeout, revParams, false);
+                chassis.moveToPoint(0, 0, revTimeout, revParams, true); // async so SKIP can stop it
+                while (chassis.isInMotion()) {
+                    if (skipButton.pressed()) {
+                        chassis.cancelMotion();
+                        pushAfter = true;
+                        break;
+                    }
+                    pros::delay(10);
+                }
                 uint32_t rAfter = pros::millis();
-                pros::delay(1000); // extra settle time
+                if (!pushAfter) pros::delay(1000); // extra settle time
                 lemlib::Pose p2 = chassis.getPose();
                 double returnErr = std::sqrt(p2.x * p2.x + p2.y * p2.y);
                 if (p2.y > 0.5) roundShortMoves++;       // reverse move: short means y > 0
@@ -518,28 +580,34 @@ inline void guidedLateralPIDTuning() {
                 uint32_t revTime = rAfter - rBefore;
                 bool revTimedOut = revTime >= (uint32_t)revTimeout;
 
-                pros::screen::set_pen(returnErr < 1.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-                pros::screen::print(TEXT_SMALL, 5, 84,
-                    "  Rev -> (%.1f, %.1f)  return_err:%.1f\"  %lums",
-                    p2.x, p2.y, returnErr, (unsigned long)revTime);
+                if (pushAfter) {
+                    // The forward result still counts, the return did not happen
+                    logEvent("REV_SKIPPED", round, workingKP, workingKD, t + 1,
+                             0, p2.y, 0, "stopped during the return drive");
+                } else {
+                    pros::screen::set_pen(returnErr < 1.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
+                    pros::screen::print(TEXT_SMALL, 5, 84,
+                        "  Rev -> (%.1f, %.1f)  return_err:%.1f\"  %lums",
+                        p2.x, p2.y, returnErr, (unsigned long)revTime);
 
-                char revDetail[80];
-                snprintf(revDetail, sizeof(revDetail), "%s settle=%lums return_err=%.2f",
-                         revTimedOut ? "TIMEOUT" : "SETTLED", (unsigned long)revTime, returnErr);
-                logEvent("MOVE_REV", round, workingKP, workingKD, t + 1,
-                         0, p2.y, returnErr, revDetail);
+                    char revDetail[80];
+                    snprintf(revDetail, sizeof(revDetail), "%s settle=%lums return_err=%.2f",
+                             revTimedOut ? "TIMEOUT" : "SETTLED", (unsigned long)revTime, returnErr);
+                    logEvent("MOVE_REV", round, workingKP, workingKD, t + 1,
+                             0, p2.y, returnErr, revDetail);
 
-                // Track reverse error (2D return to origin) for the same distance bucket
-                // Use max of forward and reverse error to be conservative
-                double maxTestErr = std::max(fwdErr, returnErr);
-                if (roundTestErrors.size() > 0) {
-                    // Replace the last entry with the combined max error
-                    roundTestErrors.back() = maxTestErr;
-                }
+                    // Track reverse error (2D return to origin) for the same distance bucket
+                    // Use max of forward and reverse error to be conservative
+                    double maxTestErr = std::max(fwdErr, returnErr);
+                    if (roundTestErrors.size() > 0) {
+                        // Replace the last entry with the combined max error
+                        roundTestErrors.back() = maxTestErr;
+                    }
                 
-                totalErr += returnErr;
-                errCount++;
-                if (returnErr > maxErr) maxErr = returnErr;
+                    totalErr += returnErr;
+                    errCount++;
+                    if (returnErr > maxErr) maxErr = returnErr;
+                }
             }
 
             // ─── PER-TEST AUTO-CLASSIFICATION (position + trajectory data) ─────
@@ -669,28 +737,15 @@ inline void guidedLateralPIDTuning() {
             // Close trajectory file for this test
             closeTrajFile(t);
 
-            // Between sub-tests: reposition with READY button (skip after last test)
-            if (t < NUM_TESTS - 1) {
-                DriveTest& nextTest = tests[t + 1];
-                pros::screen::set_pen(0x44CC44);
-                pros::screen::print(TEXT_MEDIUM, 5, 115,
-                    "=== PICK UP ROBOT & RESET ===");
-                pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 138,
-                    "1. Pick up  2. Tape mark  3. Point STRAIGHT  4. Set down");
-                pros::screen::set_pen(0xFFFF00);
-                pros::screen::print(TEXT_SMALL, 5, 155,
-                    "NEXT TEST: %s  (kP=%.2f kD=%.2f)",
-                    nextTest.desc, workingKP, workingKD);
-                controller.print(0, 0, "Next: %s", nextTest.desc);
-                waitForReady(178, "Next test");
-            }
+            if (pushAfter) handPushCheck();
+            if (!lastTest) skipNext = promptNextTest(t + 1, pushAfter);
         }
 
         // Aggregate results across all tests
         outAvgErr = (errCount > 0) ? totalErr / errCount : 0;
         outMaxErr = maxErr;
-        lastRoundDrift = totalDrift / NUM_TESTS;
+        const int measured = (int)roundTestErrors.size(); // skipped tests do not count
+        lastRoundDrift = (measured > 0) ? totalDrift / measured : 0;
 
         char summary[128];
         snprintf(summary, sizeof(summary),
@@ -738,7 +793,7 @@ inline void guidedLateralPIDTuning() {
     pros::screen::print(TEXT_SMALL, 5, 108, "  5. After all 8 tests, tap the OVERALL best match");
     pros::screen::print(TEXT_SMALL, 5, 121, "  6. Between each test, PICK UP robot & put it back");
     pros::screen::set_pen(0xFFFF00);
-    pros::screen::print(TEXT_SMALL, 5, 136, "  Hands OFF while driving! Don't touch the robot.");
+    pros::screen::print(TEXT_SMALL, 5, 136, "  Hands OFF while driving! SKIP (or X) stops the robot.");
     controller.print(0, 0, "Lateral PID Tune");
 
     // READY button with controller support and highlighting
@@ -768,7 +823,7 @@ inline void guidedLateralPIDTuning() {
             
             // Help text
             pros::screen::set_pen(0x888888);
-            pros::screen::print(TEXT_SMALL, 5, 175, "A=Ready | B=Skip");
+            pros::screen::print(TEXT_SMALL, 5, 180, "A=Ready");
             
             lastCountdownSec = countdownSec;
         }
@@ -782,7 +837,7 @@ inline void guidedLateralPIDTuning() {
             break;
         }
         
-        // Handle B button (Skip tuning)
+        // B starts too
         if (controller.get_digital_new_press(DIGITAL_B)) {
             ready = true;
             pros::delay(300);
@@ -1217,6 +1272,20 @@ inline void guidedLateralPIDTuning() {
         double roundAvgErr = 0, roundMaxErr = 0;
         runDriveRound(round, roundAvgErr, roundMaxErr);
 
+        const int measuredTests = (int)roundTestErrors.size();
+        if (measuredTests == 0) {
+            // Nothing was measured, so an error of 0 here would look like a
+            // perfect round. Leave with the original values, like EXIT.
+            exited = true;
+            workingKP = startKP;
+            workingKD = startKD;
+            logEvent("ROUND_SKIPPED", round, workingKP, workingKD, 0, 0, 0, 0,
+                     "All tests skipped - original values restored");
+            break;
+        }
+        // With most tests skipped the errors are too thin to call tuning finished
+        const bool enoughTests = measuredTests * 2 >= NUM_TESTS;
+
         // Store history
         avgErrHistory[round - 1] = roundAvgErr;
         maxErrHistory[round - 1] = roundMaxErr;
@@ -1227,8 +1296,12 @@ inline void guidedLateralPIDTuning() {
         // Track best round found so far (Option 3: two-tier selection)
         // Primary criterion: avgErr (lower is better)
         // Secondary criterion: maxErr (lower is better, if avgErr is equal)
-        if (roundAvgErr < bestErrorFound ||
-            (roundAvgErr == bestErrorFound && roundMaxErr < bestMaxErrFound)) {
+        // A round with most tests skipped never beats a properly measured one
+        bool lowerError = roundAvgErr < bestErrorFound ||
+            (roundAvgErr == bestErrorFound && roundMaxErr < bestMaxErrFound);
+        if ((enoughTests && !bestHadEnoughTests) ||
+            (enoughTests == bestHadEnoughTests && lowerError)) {
+            bestHadEnoughTests = enoughTests;
             bestErrorFound = roundAvgErr;
             bestMaxErrFound = roundMaxErr;
             bestRoundFound = round;
@@ -1242,14 +1315,14 @@ inline void guidedLateralPIDTuning() {
         pros::screen::print(TEXT_MEDIUM, 5, 5,
             "Round %d COMPLETE   kP=%.2f  kD=%.2f", round, workingKP, workingKD);
         pros::screen::print(TEXT_SMALL, 5, 30,
-            "All %d tests done. Avg err: %.1f\"  Max err: %.1f\"  Drift: %.1f\"",
-            NUM_TESTS, roundAvgErr, roundMaxErr, lastRoundDrift);
+            "%d of %d tests run. Avg err: %.1f\"  Max err: %.1f\"  Drift: %.1f\"",
+            measuredTests, NUM_TESTS, roundAvgErr, roundMaxErr, lastRoundDrift);
         
         // Stability status indicator
         bool meetsStability = false;
-        if (roundMaxErr < 0.8 && roundAvgErr < 0.4) {
+        if (enoughTests && roundMaxErr < 0.8 && roundAvgErr < 0.4) {
             meetsStability = true;
-        } else if (round >= 2 && maxErrHistory[round - 2] < 0.9 && roundMaxErr < 0.9) {
+        } else if (enoughTests && round >= 2 && maxErrHistory[round - 2] < 0.9 && roundMaxErr < 0.9) {
             meetsStability = true;
         } else if (round >= MAX_ROUNDS) {
             meetsStability = true;
@@ -1294,7 +1367,9 @@ inline void guidedLateralPIDTuning() {
         
         // For logging purposes, still generate the vote summary for reference
         int voteCounts[6] = {}; // 0=OVER 1=UNDER 2=OSCIL 3=SLOW 4=AGGRO 5=GOOD
-        for (int i = 0; i < NUM_TESTS; i++) voteCounts[testVotes[i]]++;
+        for (int i = 0; i < NUM_TESTS; i++) {
+            if (testVotes[i] >= 0) voteCounts[testVotes[i]]++; // -1 = skipped
+        }
         char voteSummary[80];
         snprintf(voteSummary, sizeof(voteSummary),
                  "O:%d U:%d Osc:%d Sl:%d Ag:%d Good:%d",
@@ -1771,12 +1846,12 @@ inline void guidedLateralPIDTuning() {
                 bool meetsStabilityGoal = false;
                 
                 // Primary goal: maxErr < 0.8" with avgErr < 0.4"
-                if (roundMaxErr < 0.8 && roundAvgErr < 0.4) {
+                if (enoughTests && roundMaxErr < 0.8 && roundAvgErr < 0.4) {
                     meetsStabilityGoal = true;
                 }
                 
                 // Secondary goal: 2+ consecutive rounds with maxErr < 0.9"
-                if (round >= 2 && maxErrHistory[round - 2] < 0.9 && roundMaxErr < 0.9) {
+                if (enoughTests && round >= 2 && maxErrHistory[round - 2] < 0.9 && roundMaxErr < 0.9) {
                     meetsStabilityGoal = true;
                 }
                 
@@ -1788,6 +1863,11 @@ inline void guidedLateralPIDTuning() {
                 if (meetsStabilityGoal) {
                     done = true;
                     actionMsg = "TUNING COMPLETE - stability criteria met";
+                } else if (!enoughTests) {
+                    // Looks good so far, but do not adjust on so few tests
+                    snprintf(actionBuf, sizeof(actionBuf),
+                             "KEPT: only %d of %d tests run, repeating with the same values",
+                             measuredTests, NUM_TESTS);
                 } else {
                     // Force continuation: auto-select adjustment based on error pattern
                     // If maxErr is high, select OVERSHOOT; if avgErr is low, we're close
@@ -2043,72 +2123,7 @@ inline void guidedLateralPIDTuning() {
                 "  4. Set it down gently, HANDS OFF");
             controller.print(0, 0, "kP%.2f kD%.2f", workingKP, workingKD);
 
-            // READY button with controller support and highlighting
-            UIButton btnReadyReposition = {340, 200, 475, 235, 0x44CC44, "READY", ""};
-            
-            bool rdy = false;
-            int repCountdownSec = 60;
-            int lastRepCountdownSec = -1;
-            uint32_t repCountdownStartTime = pros::millis();
-            
-            while (!rdy && repCountdownSec > 0) {
-                uint32_t elapsedMs = pros::millis() - repCountdownStartTime;
-                repCountdownSec = 60 - (elapsedMs / 1000);
-                
-                // Redraw when countdown value changes (every second)
-                if (repCountdownSec != lastRepCountdownSec) {
-                    pros::screen::set_pen(0xFFFFFF);
-                    pros::screen::print(TEXT_MEDIUM, 5, 165,
-                        "Next in %d s — tap READY     ", repCountdownSec);
-                    drawButton(btnReadyReposition);
-                    
-                    // Highlight READY button with thick white border
-                    pros::screen::set_pen(0xFFFFFF);
-                    for (int i = 0; i < 5; i++) {
-                        pros::screen::draw_rect(btnReadyReposition.x0 - 5 + i, btnReadyReposition.y0 - 5 + i,
-                                               btnReadyReposition.x1 + 5 - i, btnReadyReposition.y1 + 5 - i);
-                    }
-                    
-                    // Help text
-                    pros::screen::set_pen(0x888888);
-                    pros::screen::print(TEXT_SMALL, 5, 180, "A=Ready | B=Skip");
-                    
-                    lastRepCountdownSec = repCountdownSec;
-                }
-                
-                controller.print(1, 0, "Next in %ds | A=Ready", repCountdownSec);
-                
-                // Handle A button (READY)
-                if (controller.get_digital_new_press(DIGITAL_A)) {
-                    rdy = true;
-                    pros::delay(300);
-                    break;
-                }
-                
-                // Handle B button (Skip test)
-                if (controller.get_digital_new_press(DIGITAL_B)) {
-                    rdy = true;
-                    pros::delay(300);
-                    break;
-                }
-                
-                // Handle touchscreen tap on READY button
-                if (buttonHit(btnReadyReposition)) {
-                    drainTouch();
-                    rdy = true;
-                    pros::delay(300);
-                    break;
-                }
-
-                pros::delay(50);
-            }
-            
-            // If countdown finished without user input, auto-continue
-            if (!rdy && repCountdownSec <= 0) {
-                rdy = true;
-            }
-            drainTouch();
-            pros::delay(300); // debounce
+            skipFirstTest = waitReadyOrSkip(165, "Next round", 60);
         }
     }
 
