@@ -60,31 +60,11 @@ class PID {
          * @endcode
          */
         void reset();
-
-        /**
-         * @brief Set PID gains at runtime
-         * 
-         * @param kP new proportional gain
-         * @param kI new integral gain
-         * @param kD new derivative gain
-         * 
-         * @b Example
-         * @code {.cpp}
-         * PID pid(5, 0, 20);
-         * // runtime tuning - change gains while PID is active
-         * pid.setGains(10, 0, 25);
-         * @endcode
-         */
-        inline void setGains(float kP_, float kI_, float kD_) {
-            kP = kP_;
-            kI = kI_;
-            kD = kD_;
-        }
     protected:
-        // gains (mutable to allow runtime tuning)
-        float kP;
-        float kI;
-        float kD;
+        // gains
+        const float kP;
+        const float kI;
+        const float kD;
 
         // optimizations
         const float windupRange;

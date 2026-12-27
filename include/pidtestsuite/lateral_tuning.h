@@ -138,7 +138,7 @@ inline void guidedLateralPIDTuning() {
         // Update the LIVE lateral PID controller exposed by LemLib
         // Uses the setGains() method added to LemLib PID class
         // This updates the protected kP, kI, kD members at runtime
-        chassis.lateralPID.setGains(workingKP, 0, workingKD);
+        setPIDGains(chassis.lateralPID, lateral_controller, workingKP, 0, workingKD);
         
         // Also update the original lateral_controller for reference
         lateral_controller.kP = workingKP;

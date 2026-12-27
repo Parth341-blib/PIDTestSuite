@@ -168,7 +168,7 @@ inline void guidedAngularPIDTuning() {
         // Update the LIVE PID controller exposed by LemLib
         // Uses the setGains() method added to LemLib PID class
         // This updates the protected kP, kI, kD members at runtime
-        chassis.angularPID.setGains(workingKP, 0, workingKD);
+        setPIDGains(chassis.angularPID, angular_controller, workingKP, 0, workingKD);
         
         // Also update the original angular_controller for reference
         angular_controller.kP = workingKP;

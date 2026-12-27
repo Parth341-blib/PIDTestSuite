@@ -249,8 +249,8 @@ inline void combinedPIDValidation() {
     }
 
     // Apply user-input or default PID values to the LIVE chassis controllers
-    chassis.lateralPID.setGains(lateralKP, 0, lateralKD);
-    chassis.angularPID.setGains(angularKP, 0, angularKD);
+    setPIDGains(chassis.lateralPID, lateral_controller, lateralKP, 0, lateralKD);
+    setPIDGains(chassis.angularPID, angular_controller, angularKP, 0, angularKD);
     
     // Also update the settings structures for reference/display
     lateral_controller.kP = lateralKP;
