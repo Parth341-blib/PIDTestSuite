@@ -27,6 +27,9 @@ jobs:
           sudo apt-get install -y gcc-arm-none-eabi libstdc++-arm-none-eabi-newlib
           pip install "pros-cli==3.5.6" "setuptools<81" "sentry-sdk<2"
 
+      - name: Test the push check logic
+        run: g++ -std=c++17 -Iinclude tests/odom_health_test.cpp -o /tmp/odom_health_test && /tmp/odom_health_test
+
       - name: Compile
         run: make -j4
 

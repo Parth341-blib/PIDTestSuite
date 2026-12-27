@@ -2,13 +2,14 @@
 
 An interactive PID tuner for VEX V5 robots that use [PROS](https://pros.cs.purdue.edu) and [LemLib](https://lemlib.readthedocs.io). It runs on the V5 brain: you pick a tool from a touchscreen menu, the robot drives a test, and the screen walks you through adjusting kP and kD.
 
-The menu has:
+The tools are:
 
 1. **IMU validation**: checks that the inertial sensor is mounted and reading correctly
 2. **Angular PID tuning**: tunes turning
 3. **Lateral PID tuning**: tunes driving straight
 4. **Combined validation**: tests both sets of gains together
 5. **Health check**: battery and drive motor temperatures
+6. **Push check**: you push the robot by hand and it tells you if the odom pod has a build problem ([PUSH_CHECK.md](PUSH_CHECK.md))
 
 > **Beta.** Known bugs are still being fixed. Check the gains it gives you before relying on them, and keep the area around the robot clear, because the tests drive it on its own.
 
@@ -44,8 +45,8 @@ pros::MotorGroup left({-3, -4, -5}), right({6, 7, 8});
 lemlib::Drivetrain drivetrain(&left, &right, 11, lemlib::Omniwheel::NEW_325, 450, 2);
 lemlib::ControllerSettings lateral_controller(5, 0, 20, 0, 1, 100, 3, 500, 20);
 lemlib::ControllerSettings angular_controller(5, 0, 20, 0, 1, 100, 3, 500, 0);
-lemlib::TrackingWheel vertical(&verticalEncoder, lemlib::Omniwheel::NEW_275, 0);
-lemlib::OdomSensors sensors(&vertical, nullptr, nullptr, nullptr, &imu);
+lemlib::TrackingWheel verticalTrackingWheel(&verticalEncoder, lemlib::Omniwheel::NEW_275, 0);
+lemlib::OdomSensors sensors(&verticalTrackingWheel, nullptr, nullptr, nullptr, &imu);
 lemlib::Chassis chassis(drivetrain, lateral_controller, angular_controller, sensors);
 void initialize() { chassis.calibrate(); }
 void disabled() {}
@@ -66,4 +67,5 @@ This repository is a full PROS project for one robot. The suite itself is the he
 
 - `pros make` builds the project and `pros upload` puts it on the brain.
 - `pros make package` builds the zip for other teams.
+- `g++ -std=c++17 -Iinclude tests/odom_health_test.cpp -o odom_health_test && ./odom_health_test` tests the push check logic on a computer.
 - To release, raise `SUITE_VERSION` in the makefile, commit, then push a matching tag such as `v0.1.0`. GitHub Actions builds the zip and adds it to Releases.
