@@ -8,6 +8,30 @@
 #include "pidtestsuite/combined_validation.h"
 #include "pidtestsuite/push_check.h"
 
+// Leave a tool's results on screen for 10 s, or until A, B or a tap
+inline void returnToMenuCountdown() {
+    drainTouch();
+    uint32_t startTime = pros::millis();
+    int shownSec = -1;
+    while (true) {
+        int secLeft = 10 - (int)((pros::millis() - startTime) / 1000);
+        if (secLeft <= 0) return;
+        if (secLeft != shownSec) {
+            pros::screen::set_pen(0xFFFFFF);
+            uiPrint(TEXT_SMALL, 5, 223, "Returning to menu in %ds... | A, B or tap = now ", secLeft);
+            controller.print(1, 0, "Menu in %ds | A=Skip | B=Back", secLeft);
+            shownSec = secLeft;
+        }
+        bool skip = controller.get_digital_new_press(DIGITAL_A);
+        skip = controller.get_digital_new_press(DIGITAL_B) || skip;
+        if (skip || pros::screen::touch_status().touch_status == pros::E_TOUCH_PRESSED) {
+            pros::delay(300);
+            return;
+        }
+        pros::delay(50);
+    }
+}
+
 inline void tuningMenu() {
     // 5 tools + EXIT in a 2-column grid, then PUSH CHECK across the bottom
     constexpr int NUM_BTNS = 7;
@@ -24,21 +48,21 @@ inline void tuningMenu() {
     auto drawMenu = [&]() {
         pros::screen::erase();
         pros::screen::set_pen(0xFFFFFF);
-        pros::screen::print(TEXT_MEDIUM, 5, 5, "=== TUNING & VALIDATION MENU ===");
+        uiPrint(TEXT_MEDIUM, 5, 5, "=== TUNING & VALIDATION MENU ===");
 
         // Show current PID values from both controllers
         pros::screen::set_pen(0xFFFF00);
-        pros::screen::print(TEXT_SMALL, 5, 25,
+        uiPrint(TEXT_SMALL, 5, 26,
             "Angular: kP=%.2f kD=%.2f  |  Lateral: kP=%.2f kD=%.2f",
             angular_controller.kP, angular_controller.kD,
             lateral_controller.kP, lateral_controller.kD);
         pros::screen::set_pen(0xAAAAAA);
-        pros::screen::print(TEXT_SMALL, 5, 39, "Tap a tool to run. You will return here when done.");
+        uiPrint(TEXT_SMALL, 5, 41, "Tap a tool to run. You will return here when done.");
 
         drawButtonArray(btns, NUM_BTNS);
 
         pros::screen::set_pen(0x888888);
-        pros::screen::print(TEXT_SMALL, 5, 224, "Logs go to the SD card. Copy final PIDs into drive.cpp.");
+        uiPrint(TEXT_SMALL, 5, 224, "Logs go to the SD card. Copy final PIDs into drive.cpp.");
     };
 
     // Controller navigation state
@@ -58,13 +82,10 @@ inline void tuningMenu() {
             if (screenDirty) {
                 drawMenu();
                 
-                // Highlight selected button with thick white border
+                // Highlight selected button with a white border
                 pros::screen::set_pen(0xFFFFFF);
                 UIButton& selected = btns[selectedBtn];
-                for (int i = 0; i < 5; i++) {
-                    pros::screen::draw_rect(selected.x0 - 5 + i, selected.y0 - 5 + i, 
-                                           selected.x1 + 5 - i, selected.y1 + 5 - i);
-                }
+                drawButtonHighlight(selected);
                 
                 screenDirty = false;  // Mark screen as clean
             }
@@ -124,44 +145,7 @@ inline void tuningMenu() {
                 // IMU Validation
                 controller.print(0, 0, "Running IMU Valid");
                 validateIMU();
-                // After completion, brief pause so operator can read results
-                pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 222,
-                    "Returning to menu in 10s... | A=Skip | B=Back");
-                {
-                    int countdownSec = 10;
-                    uint32_t countdownStartTime = pros::millis();
-                    while (countdownSec > 0) {
-                        uint32_t elapsedMs = pros::millis() - countdownStartTime;
-                        countdownSec = 10 - (elapsedMs / 1000);
-                        
-                        controller.print(1, 0, "Menu in %ds | A=Skip | B=Back", countdownSec);
-                        pros::screen::set_pen(0xFFFFFF);
-                        pros::screen::print(TEXT_SMALL, 5, 222,
-                            "Returning to menu in %ds... | A=Skip | B=Back", countdownSec);
-                        
-                        // A button: skip countdown and return to menu
-                        if (controller.get_digital_new_press(DIGITAL_A)) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        // B button: same as A (return to menu)
-                        if (controller.get_digital_new_press(DIGITAL_B)) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        // Touchscreen: tap to skip
-                        pros::screen_touch_status_s_t t = pros::screen::touch_status();
-                        if (t.touch_status == pros::E_TOUCH_PRESSED) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        pros::delay(50);
-                    }
-                }
+                returnToMenuCountdown();
                 screenDirty = true;  // Refresh menu when returning
                 break;
 
@@ -169,43 +153,7 @@ inline void tuningMenu() {
                 // Angular PID Tuning
                 controller.print(0, 0, "Running Angular");
                 guidedAngularPIDTuning();
-                pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 222,
-                    "Returning to menu in 10s... | A=Skip | B=Back");
-                {
-                    int countdownSec = 10;
-                    uint32_t countdownStartTime = pros::millis();
-                    while (countdownSec > 0) {
-                        uint32_t elapsedMs = pros::millis() - countdownStartTime;
-                        countdownSec = 10 - (elapsedMs / 1000);
-                        
-                        controller.print(1, 0, "Menu in %ds | A=Skip | B=Back", countdownSec);
-                        pros::screen::set_pen(0xFFFFFF);
-                        pros::screen::print(TEXT_SMALL, 5, 222,
-                            "Returning to menu in %ds... | A=Skip | B=Back", countdownSec);
-                        
-                        // A button: skip countdown and return to menu
-                        if (controller.get_digital_new_press(DIGITAL_A)) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        // B button: same as A (return to menu)
-                        if (controller.get_digital_new_press(DIGITAL_B)) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        // Touchscreen: tap to skip
-                        pros::screen_touch_status_s_t t = pros::screen::touch_status();
-                        if (t.touch_status == pros::E_TOUCH_PRESSED) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        pros::delay(50);
-                    }
-                }
+                returnToMenuCountdown();
                 screenDirty = true;  // Refresh menu when returning
                 break;
 
@@ -213,43 +161,7 @@ inline void tuningMenu() {
                 // Lateral PID Tuning
                 controller.print(0, 0, "Running Lateral");
                 guidedLateralPIDTuning();
-                pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 222,
-                    "Returning to menu in 10s... | A=Skip | B=Back");
-                {
-                    int countdownSec = 10;
-                    uint32_t countdownStartTime = pros::millis();
-                    while (countdownSec > 0) {
-                        uint32_t elapsedMs = pros::millis() - countdownStartTime;
-                        countdownSec = 10 - (elapsedMs / 1000);
-                        
-                        controller.print(1, 0, "Menu in %ds | A=Skip | B=Back", countdownSec);
-                        pros::screen::set_pen(0xFFFFFF);
-                        pros::screen::print(TEXT_SMALL, 5, 222,
-                            "Returning to menu in %ds... | A=Skip | B=Back", countdownSec);
-                        
-                        // A button: skip countdown and return to menu
-                        if (controller.get_digital_new_press(DIGITAL_A)) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        // B button: same as A (return to menu)
-                        if (controller.get_digital_new_press(DIGITAL_B)) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        // Touchscreen: tap to skip
-                        pros::screen_touch_status_s_t t = pros::screen::touch_status();
-                        if (t.touch_status == pros::E_TOUCH_PRESSED) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        pros::delay(50);
-                    }
-                }
+                returnToMenuCountdown();
                 screenDirty = true;  // Refresh menu when returning
                 break;
 
@@ -257,43 +169,7 @@ inline void tuningMenu() {
                 // Combined PID Validation
                 controller.print(0, 0, "Running Combined");
                 combinedPIDValidation();
-                pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 222,
-                    "Returning to menu in 10s... | A=Skip | B=Back");
-                {
-                    int countdownSec = 10;
-                    uint32_t countdownStartTime = pros::millis();
-                    while (countdownSec > 0) {
-                        uint32_t elapsedMs = pros::millis() - countdownStartTime;
-                        countdownSec = 10 - (elapsedMs / 1000);
-                        
-                        controller.print(1, 0, "Menu in %ds | A=Skip | B=Back", countdownSec);
-                        pros::screen::set_pen(0xFFFFFF);
-                        pros::screen::print(TEXT_SMALL, 5, 222,
-                            "Returning to menu in %ds... | A=Skip | B=Back", countdownSec);
-                        
-                        // A button: skip countdown and return to menu
-                        if (controller.get_digital_new_press(DIGITAL_A)) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        // B button: same as A (return to menu)
-                        if (controller.get_digital_new_press(DIGITAL_B)) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        // Touchscreen: tap to skip
-                        pros::screen_touch_status_s_t t = pros::screen::touch_status();
-                        if (t.touch_status == pros::E_TOUCH_PRESSED) {
-                            pros::delay(300);
-                            break;
-                        }
-                        
-                        pros::delay(50);
-                    }
-                }
+                returnToMenuCountdown();
                 screenDirty = true;  // Refresh menu when returning
                 break;
 
@@ -320,32 +196,32 @@ inline void tuningMenu() {
                 running = false;
                 pros::screen::erase();
                 pros::screen::set_pen(0x44CC44);
-                pros::screen::print(TEXT_MEDIUM, 5, 10, "=== CURRENT PID VALUES (in RAM) ===");
+                uiPrint(TEXT_MEDIUM, 5, 10, "=== CURRENT PID VALUES (in RAM) ===");
                 pros::screen::set_pen(0xFFFF00);
-                pros::screen::print(TEXT_MEDIUM, 5, 40,
+                uiPrint(TEXT_MEDIUM, 5, 40,
                     "Angular:  kP = %.2f   kD = %.2f",
                     angular_controller.kP, angular_controller.kD);
-                pros::screen::print(TEXT_MEDIUM, 5, 65,
+                uiPrint(TEXT_MEDIUM, 5, 65,
                     "Lateral:  kP = %.2f   kD = %.2f",
                     lateral_controller.kP, lateral_controller.kD);
                 pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 100,
+                uiPrint(TEXT_SMALL, 5, 100,
                     "Angular kD/kP ratio: %.1f   Lateral kD/kP ratio: %.1f",
                     angular_controller.kD / angular_controller.kP,
                     lateral_controller.kD / lateral_controller.kP);
                 pros::screen::set_pen(0xFF8800);
-                pros::screen::print(TEXT_SMALL, 5, 125,
-                    "These values are in RAM only — lost on power cycle!");
+                uiPrint(TEXT_SMALL, 5, 125,
+                    "These values are in RAM only - lost on power cycle!");
                 pros::screen::set_pen(0xFFFFFF);
-                pros::screen::print(TEXT_SMALL, 5, 148,
+                uiPrint(TEXT_SMALL, 5, 148,
                     "To keep them, update drive.cpp:");
-                pros::screen::print(TEXT_SMALL, 5, 165,
+                uiPrint(TEXT_SMALL, 5, 165,
                     "  angular_controller: kP=%.2f, kD=%.2f",
                     angular_controller.kP, angular_controller.kD);
-                pros::screen::print(TEXT_SMALL, 5, 182,
+                uiPrint(TEXT_SMALL, 5, 182,
                     "  lateral_controller: kP=%.2f, kD=%.2f",
                     lateral_controller.kP, lateral_controller.kD);
-                pros::screen::print(TEXT_SMALL, 5, 205, "Menu exited. Auton complete.");
+                uiPrint(TEXT_SMALL, 5, 202, "Menu closed. You can drive now.");
                 controller.print(0, 0, "A:%.1f/%.1f L:%.1f/%.1f",
                     angular_controller.kP, angular_controller.kD,
                     lateral_controller.kP, lateral_controller.kD);
