@@ -286,12 +286,27 @@ inline void uiMoving(const char* title, const char* note, int count, int current
     uiText(UI_SMALL, 330, 200, 140, UIAlign::RIGHT, UI_AMBER, UI_BLACK, "hands off");
 }
 
+// ─── WHAT WENT WRONG IN A ROUND ───────────────────────────────────
+// The choices after each tuning round. The tuners also use these numbers for single moves.
+enum Verdict { OVERSHOOT, UNDERSHOOT, OSCILLATES, LOOKS_GOOD, EXIT_TUNER, VERDICT_COUNT };
+inline const char* const VERDICT_WORDS[VERDICT_COUNT] = {
+    "OVERSHOOT", "UNDERSHOOT", "OSCILLATES", "LOOKS GOOD", "EXIT"
+};
+inline const UIButton VERDICT_BUTTONS[VERDICT_COUNT] = {
+    { 10, 128, 235, 176, UI_CARD, VERDICT_WORDS[OVERSHOOT]},
+    {245, 128, 470, 176, UI_CARD, VERDICT_WORDS[UNDERSHOOT]},
+    { 10, 184, 186, 232, UI_CARD, VERDICT_WORDS[OSCILLATES]},
+    {195, 184, 377, 232, UI_CARD, VERDICT_WORDS[LOOKS_GOOD]},
+    {386, 184, 470, 232, UI_CARD, VERDICT_WORDS[EXIT_TUNER]},
+};
+inline constexpr int VERDICT_COLUMNS[2] = {2, 3};  // buttons in each row
+
 // Result of one move: the error on the left, what is next on the right
 inline void uiStepResult(const char* error, const char* verdict, bool good, UIIcon nextIcon, const char* next) {
     uint32_t color = good ? UI_GREEN : UI_RED;
     uiText(UI_HUGE, 10, 38, 280, UIAlign::CENTER, color, UI_BLACK, "%s", error);
     // A small error with something else wrong, such as a wobble on the way, is a warning
-    if (good && strcmp(verdict, "GOOD") != 0) color = UI_AMBER;
+    if (good && strcmp(verdict, VERDICT_WORDS[LOOKS_GOOD]) != 0) color = UI_AMBER;
     uiText(UI_MEDIUM, 10, 134, 280, UIAlign::CENTER, color, UI_BLACK, "%s", verdict);
     if (!next) return;
     uiBox(300, 42, 470, 172, UI_CARD);
@@ -300,26 +315,10 @@ inline void uiStepResult(const char* error, const char* verdict, bool good, UIIc
     uiText(UI_MEDIUM, 306, 122, 158, UIAlign::CENTER, UI_WHITE, UI_CARD, "%s", next);
 }
 
-// ─── WHAT WENT WRONG IN A ROUND ───────────────────────────────────
-// Plain words for the tuners' seven choices, in the order the tuners number them
-constexpr int VERDICT_COUNT = 7;
-inline const char* const VERDICT_WORDS[VERDICT_COUNT] = {
-    "TOO FAR", "SHORT", "WOBBLES", "SLOW", "JERKY", "GOOD", "EXIT"
-};
-inline const UIButton VERDICT_BUTTONS[VERDICT_COUNT] = {
-    { 10, 128, 157, 176, UI_CARD, VERDICT_WORDS[0]},
-    {167, 128, 313, 176, UI_CARD, VERDICT_WORDS[1]},
-    {323, 128, 470, 176, UI_CARD, VERDICT_WORDS[2]},
-    { 10, 184, 118, 232, UI_CARD, VERDICT_WORDS[3]},
-    {127, 184, 235, 232, UI_CARD, VERDICT_WORDS[4]},
-    {245, 184, 353, 232, UI_CARD, VERDICT_WORDS[5]},
-    {362, 184, 470, 232, UI_CARD, VERDICT_WORDS[6]},
-};
-
-// The tuner's own pick is blue (green for GOOD). The white border is what A selects.
+// The tuner's own pick is blue (green for LOOKS GOOD). The white border is what A selects.
 inline void drawVerdictButton(int index, int suggested, int selected) {
     UIButton b = VERDICT_BUTTONS[index];
-    if (index == suggested) b.color = index == 5 ? UI_GREEN : UI_BLUE;
+    if (index == suggested) b.color = index == LOOKS_GOOD ? UI_GREEN : UI_BLUE;
     drawButton(b, index == selected);
 }
 

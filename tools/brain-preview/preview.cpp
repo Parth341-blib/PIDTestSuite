@@ -294,13 +294,13 @@ void playEverything() {
         play(("angular-" + tag).c_str(), r.second,
              {{"READY", "tap:READY", 999, 2500}, {"START", "RIGHT"}, {"START", "DOWN"}, {"START", "LEFT"},
               {"START", "tap:START"},
-              {"TOO FAR", "RIGHT", 2, 2000}, {"TOO FAR", "UP"}, {"TOO FAR", "tap:TOO FAR"}, {"TOO FAR", "tap:SHORT", 1, 2000},
-              {"TOO FAR", "tap:WOBBLES", 1, 2000}, {"TOO FAR", "tap:GOOD", 99, 2000}}, guidedAngularPIDTuning);
+              {"average error", "RIGHT", 2, 2000}, {"average error", "UP"}, {"average error", "DOWN"}, {"average error", "tap:OVERSHOOT"}, {"average error", "tap:UNDERSHOOT", 1, 2000},
+              {"average error", "tap:OSCILLATES", 1, 2000}, {"average error", "tap:LOOKS GOOD", 99, 2000}}, guidedAngularPIDTuning);
         play(("lateral-" + tag).c_str(), r.second,
              {{"READY", "tap:READY", 999, 2500}, {"START", "RIGHT"}, {"START", "DOWN"}, {"START", "LEFT"},
               {"START", "tap:START"},
-              {"TOO FAR", "RIGHT", 2, 2000}, {"TOO FAR", "UP"}, {"TOO FAR", "tap:TOO FAR"}, {"TOO FAR", "tap:SHORT", 1, 2000},
-              {"TOO FAR", "tap:WOBBLES", 1, 2000}, {"TOO FAR", "tap:GOOD", 99, 2000}}, guidedLateralPIDTuning);
+              {"average error", "RIGHT", 2, 2000}, {"average error", "UP"}, {"average error", "DOWN"}, {"average error", "tap:OVERSHOOT"}, {"average error", "tap:UNDERSHOOT", 1, 2000},
+              {"average error", "tap:OSCILLATES", 1, 2000}, {"average error", "tap:LOOKS GOOD", 99, 2000}}, guidedLateralPIDTuning);
         play(("combined-" + tag).c_str(), r.second,
              {{"START", "RIGHT"}, {"START", "DOWN"}, {"START", "LEFT"}, {"START", "tap:START"},
               {"READY", "tap:READY", 99, 2500}}, combinedPIDValidation);
@@ -309,14 +309,14 @@ void playEverything() {
     drifting.imuDrift = 0.4;
     play("imu-drift", drifting, {{"READY", "tap:READY", 99, 2500}, {"AGAIN", "tap:NEXT", 99}}, validateIMU);
     play("angular-exit", good, {{"READY", "tap:READY", 99, 2500}, {"START", "tap:START"},
-                                {"TOO FAR", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
+                                {"average error", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
     play("lateral-skip", good, {{"READY", "tap:READY", 2, 2500}, {"START", "tap:START"}, {"DRIVE  1", "X", 1, 100},
                                 {"PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
-                                {"READY", "tap:READY", 99, 2500}, {"TOO FAR", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
+                                {"READY", "tap:READY", 99, 2500}, {"average error", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
     // SKIP once while the robot moves, then once on the READY screen after the push check
     play("angular-skip", good, {{"READY", "tap:READY", 1, 2500}, {"START", "tap:START"}, {"TURN  1", "X", 1, 100},
                                 {"PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
-                                {"READY", "tap:READY", 99, 2500}, {"TOO FAR", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
+                                {"READY", "tap:READY", 99, 2500}, {"average error", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
     play("combined-skip", good, {{"START", "tap:START"}, {"READY", "tap:READY", 1, 2500}, {"hands off", "X", 1, 600},
                                  {"PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
                                  {"READY", "tap:READY", 99, 2500}}, combinedPIDValidation);
@@ -327,7 +327,7 @@ void playEverything() {
                             {"IMU 4/5  TURNS", "tap:SKIP", 1, 2500}, {"READY", "tap:READY", 99, 2500},
                             {"AGAIN", "tap:NEXT", 99}}, validateIMU);
     play("lateral-exit", good, {{"READY", "tap:READY", 99, 2500}, {"START", "tap:START"},
-                                {"TOO FAR", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
+                                {"average error", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
 }
 
 int shots(const std::string& folder) {

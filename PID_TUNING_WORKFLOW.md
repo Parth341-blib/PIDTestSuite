@@ -67,12 +67,10 @@ The **SKIP** button (X) stops a test while the robot is moving, or skips it befo
 - Runs the robot forward and backward at various distances (12", 24", 48", 72")
 - Measures position accuracy (how far off the target it ends up)
 - Auto-classifies behavior based on trajectory:
-  - **Too far**: Robot moves past the target
-  - **Short**: Robot stops short of the target
-  - **Wobbles**: Robot wobbles around the target
-  - **Slow**: Robot moves slowly, reaches target late
-  - **Jerky**: Robot jerks abruptly
-  - **Good**: Movement is smooth and accurate
+  - **Overshoot**: Robot moves past the target
+  - **Undershoot**: Robot stops short of the target
+  - **Oscillates**: Robot wobbles around the target
+  - **Looks good**: Movement is smooth and accurate
 
 ### How to run:
 1. From the **Tuning Menu**, tap **"DRIVE"**
@@ -81,18 +79,16 @@ The **SKIP** button (X) stops a test while the robot is moving, or skips it befo
 4. Check the starting kP and kD on the input screen, then start. The robot runs up to **10 rounds** of 8 drives. Put it back on the tape mark after each drive
 5. After each round, tap the button that best describes what you saw
 6. The system will adjust kP and kD values based on your feedback
-7. Repeat until you tap **"GOOD"**, which always ends tuning with the current values
+7. Repeat until you tap **"LOOKS GOOD"**, which always ends tuning with the current values
 
 ### How to respond to observations:
 
 | Button | What you saw | What the tuner changes |
 |--------|--------------|------------------------|
-| **TOO FAR** | Robot went past the target | Raises kD. Also lowers kP if the overshoot is large or keeps happening |
-| **SHORT** | Robot stopped short | Raises kP. Also lowers kD a little if it keeps happening |
-| **WOBBLES** | Robot wobbled around the target | Lowers kP and raises kD |
-| **SLOW** | Robot was slow or timed out | Raises kP and lowers kD |
-| **JERKY** | Robot jerked or snapped | Lowers kP and raises kD |
-| **GOOD** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
+| **OVERSHOOT** | Robot went past the target | Raises kD. Also lowers kP if the overshoot is large or keeps happening |
+| **UNDERSHOOT** | Robot stopped short, or was too slow to get there | Raises kP. Also lowers kD a little if it keeps happening |
+| **OSCILLATES** | Robot wobbled around the target | Lowers kP and raises kD |
+| **LOOKS GOOD** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
 | **EXIT** | You want to stop | Puts back the values you started with |
 
 The screen shows the round's average error, and the tuner's own reading as a colored button. A small arrow says if the error went down (green) or up (red) since the last round. If you don't tap anything for 15 seconds, the tuner uses its own reading of the round. Press X to accept that reading right away.
@@ -132,31 +128,27 @@ These are only a guide, and your robot may need values outside them. This projec
 - Turns the robot to various angles (45°, 135°, 90°, 270°, 180°, 330°, then back to 0°)
 - Measures heading accuracy (how far off the target angle it ends up)
 - Auto-classifies rotation behavior:
-  - **Too far**: Robot rotates past the target angle
-  - **Short**: Robot doesn't rotate far enough
-  - **Wobbles**: Robot wobbles back-and-forth during rotation
-  - **Slow**: Rotation completes slowly
-  - **Jerky**: Rotation is jerky/snappy
-  - **Good**: Rotation is smooth and accurate
+  - **Overshoot**: Robot rotates past the target angle
+  - **Undershoot**: Robot doesn't rotate far enough
+  - **Oscillates**: Robot wobbles back-and-forth during rotation
+  - **Looks good**: Rotation is smooth and accurate
 
 ### How to run:
 1. From the **Tuning Menu**, tap **"TURN"**
 2. Clear a **4-foot square area** around the robot (it will rotate in place)
 3. Check the starting kP and kD on the input screen, then start. The robot runs up to **10 rounds** of 7 turns
-4. After each round, tap what you saw (same 7 buttons as lateral tuning)
+4. After each round, tap what you saw (same 5 buttons as lateral tuning)
 5. The system adjusts kP and kD based on your feedback
-6. Repeat until you tap **"GOOD"**, which always ends tuning with the current values
+6. Repeat until you tap **"LOOKS GOOD"**, which always ends tuning with the current values
 
 ### How to respond to observations:
 
 | Button | What you saw | What the tuner changes |
 |--------|--------------|------------------------|
-| **TOO FAR** | Turned past the target angle | Raises kD. Also lowers kP if the overshoot keeps happening |
-| **SHORT** | Didn't turn far enough | Raises kP. Also lowers kD a little if it keeps happening |
-| **WOBBLES** | Wobbled side to side | Lowers kP and raises kD |
-| **SLOW** | Turn was slow or timed out | Raises kP and lowers kD |
-| **JERKY** | Turn was jerky or snapped | Lowers kP and raises kD |
-| **GOOD** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
+| **OVERSHOOT** | Turned past the target angle | Raises kD. Also lowers kP if the overshoot keeps happening |
+| **UNDERSHOOT** | Didn't turn far enough, or was too slow to get there | Raises kP. Also lowers kD a little if it keeps happening |
+| **OSCILLATES** | Wobbled side to side | Lowers kP and raises kD |
+| **LOOKS GOOD** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
 | **EXIT** | You want to stop | Puts back the values you started with |
 
 The screen shows the round's average error, and the tuner's own reading as a colored button. A small arrow says if the error went down (green) or up (red) since the last round. If you don't tap anything for 15 seconds, the tuner uses its own reading of the round. Press X to accept that reading right away.

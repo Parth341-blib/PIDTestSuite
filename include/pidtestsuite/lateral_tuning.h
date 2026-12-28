@@ -88,7 +88,6 @@ inline bool guidedLateralPIDTuning() {
         return 2.0 + std::min((avgErr - 3.0) * 0.25, 1.0);         // 2.0-3.0
     };
     constexpr int MAX_ROUNDS = 10;
-    constexpr int NUM_BUTTONS = 7;
 
     // History tracking
     int choiceHistory[MAX_ROUNDS] = {};
@@ -98,10 +97,9 @@ inline bool guidedLateralPIDTuning() {
     double kpHistory[MAX_ROUNDS] = {};
     double kdHistory[MAX_ROUNDS] = {};
     int totalRounds = 0;
-    int choiceCounts[NUM_BUTTONS] = {};
-    const char* choiceNames[NUM_BUTTONS] = {
-        "OVERSHOOT", "UNDERSHOOT", "OSCILLATES",
-        "TOO_SLOW", "TOO_AGGRESSIVE", "LOOKS_GOOD", "EXIT"
+    int choiceCounts[VERDICT_COUNT] = {};
+    const char* choiceNames[VERDICT_COUNT] = {  // for the log
+        "OVERSHOOT", "UNDERSHOOT", "OSCILLATES", "LOOKS_GOOD", "EXIT"
     };
     double lastRoundDrift = 0; // set by runDriveRound, stored per round
     
@@ -223,9 +221,9 @@ inline bool guidedLateralPIDTuning() {
     // Returns `fallback` when the moves show no clear direction.
     auto diagnoseHighError = [&](int fallback) -> int {
         if (roundOscillationTests > 0 &&
-            roundOscillationTests >= std::max(roundShortMoves, roundLongMoves)) return 2;  // OSCILLATES
-        if (roundShortMoves > roundLongMoves) return 1;  // UNDERSHOOT
-        if (roundLongMoves > roundShortMoves) return 0;  // OVERSHOOT
+            roundOscillationTests >= std::max(roundShortMoves, roundLongMoves)) return OSCILLATES;
+        if (roundShortMoves > roundLongMoves) return UNDERSHOOT;
+        if (roundLongMoves > roundShortMoves) return OVERSHOOT;
         return fallback;
     };
 
@@ -258,10 +256,10 @@ inline bool guidedLateralPIDTuning() {
             char vetoMsg[80];
             snprintf(vetoMsg, sizeof(vetoMsg),
                      "MAX_ERROR_VETO: %.2f\" exceeds 5.0\" limit → %s",
-                     roundMaxErr, choiceNames[diagnoseHighError(2)]);
+                     roundMaxErr, choiceNames[diagnoseHighError(OSCILLATES)]);
             logEvent("INSIGHT", round, workingKP, workingKD, 0,
                      0, roundMaxErr, 0, vetoMsg);
-            return diagnoseHighError(2);
+            return diagnoseHighError(OSCILLATES);
         }
         
         // STEP 3: Validate all distance buckets (each must avg < threshold based on round)
@@ -270,31 +268,31 @@ inline bool guidedLateralPIDTuning() {
         if (!allBucketsPass) {
             logEvent("INSIGHT", round, workingKP, workingKD, 0,
                      0, 0, 0, "DISTANCE_STRATIFICATION: At least one bucket failed");
-            return diagnoseHighError(2);
+            return diagnoseHighError(OSCILLATES);
         }
         
         // STEP 4: Interpret weighted error
         if (weightedAvgError < 0.4) {
             logEvent("INSIGHT", round, workingKP, workingKD, 0,
                      0, weightedAvgError, 0, "EXCELLENT: Weighted error < 0.4\"");
-            return 5;  // LOOKS_GOOD
+            return LOOKS_GOOD;
         } else if (weightedAvgError < 0.8) {
             logEvent("INSIGHT", round, workingKP, workingKD, 0,
                      0, weightedAvgError, 0, "GOOD: Weighted error < 0.8\"");
-            return 5;  // LOOKS_GOOD
+            return LOOKS_GOOD;
         } else if (weightedAvgError < 1.2) {
             logEvent("INSIGHT", round, workingKP, workingKD, 0,
                      0, weightedAvgError, 0, "MODERATE: Weighted error < 1.2\", may need undershoot fix");
-            return diagnoseHighError(1);
+            return diagnoseHighError(UNDERSHOOT);
         } else {
             logEvent("INSIGHT", round, workingKP, workingKD, 0,
                      0, weightedAvgError, 0, "HIGH: Weighted error >= 1.2\" → NEEDS_TUNING");
-            return diagnoseHighError(2);
+            return diagnoseHighError(OSCILLATES);
         }
     };
 
     // Helper: run ALL 8 drive tests in one round, return avg/max error
-    int testVotes[8] = {}; // per-test classification: 0=OVER 1=UNDER 2=OSCIL 3=SLOW 4=AGGRO 5=GOOD
+    int testVotes[8] = {}; // per-test classification: a Verdict for each test
     std::vector<double> roundTestErrors;  // Collect errors for distance stratification
     std::vector<float> roundTestDistances;  // Collect distances for weighting
     double roundPeakOvershoot = 0;  // max overshoot past target across all tests
@@ -336,7 +334,7 @@ inline bool guidedLateralPIDTuning() {
         roundTimeoutTests = 0;
         roundTestErrors.clear();  // Reset for this round
         roundTestDistances.clear();
-        for (int i = 0; i < NUM_TESTS; i++) testVotes[i] = 5; // default GOOD
+        for (int i = 0; i < NUM_TESTS; i++) testVotes[i] = LOOKS_GOOD;
         int results[8];  // for the row of dots
         std::fill(results, results + 8, -1);
 
@@ -565,7 +563,7 @@ inline bool guidedLateralPIDTuning() {
             bool wentPast = (p.y > test.distance + 0.5); // final position past target >0.5"
             bool stoppedShort = (p.y < test.distance - 0.5); // final position short >0.5"
 
-            int vote = 5; // default GOOD
+            int vote = LOOKS_GOOD;
             
             // IMPROVED OSCILLATION DETECTION: Multiple conditions for true oscillation
             // Requires BOTH confirmed overshoots with significant peak OR very high direction reversals
@@ -575,71 +573,63 @@ inline bool guidedLateralPIDTuning() {
             
             if (hasMultipleOvershoots || hasHighDirectionReversals) {
                 // OSCILLATES — confirmed by peak overshoot AND multiple crossings/reversals with velocity check
-                vote = 2;
+                vote = OSCILLATES;
             } else if (severeOscillation) {
                 // Borderline: some reversals with measurable overshoot and high error
                 // Only classify as OSCILLATES if error is high; otherwise treat as OVERSHOOT
-                vote = (fwdErr > 1.0) ? 2 : 0;  // OSCILLATES if error high, otherwise OVERSHOOT
+                vote = (fwdErr > 1.0) ? OSCILLATES : OVERSHOOT;  // OSCILLATES if error high, otherwise OVERSHOOT
             } else if (fwdErr < 1.0 && lateralDrift < 1.5 && overshootCount <= 1) {
                 // Good final accuracy even with minor overshoot (transient, self-corrected)
                 if (overshootCount == 1 && peakOvershoot < 2.0) {
-                    vote = 5; // GOOD — single transient peak < 2", recovered well
+                    vote = LOOKS_GOOD; // single transient peak < 2", recovered well
                 } else if (overshootCount == 0) {
-                    vote = 5; // GOOD — clean approach, no overshoot
+                    vote = LOOKS_GOOD; // clean approach, no overshoot
                 } else {
                     // Single overshoot >2" but recovered to <1" error
                     // Root cause: brief aggressive acceleration, good damping recovered it
-                    vote = 0; // OVERSHOOT — large peak but self-corrected
+                    vote = OVERSHOOT; // large peak but self-corrected
                 }
             } else if (overshootCount == 1 && (fwdErr >= 2.0 || peakOvershoot >= 3.0)) {
                 // Single overshoot but persistent final error OR extreme peak
                 // Root cause: kP too high OR kD insufficient to recover
                 if (peakOvershoot >= 3.0 && fwdErr < 2.0) {
-                    vote = 0; // OVERSHOOT — extreme peak but recovered OK (very aggressive acceleration)
+                    vote = OVERSHOOT; // extreme peak but recovered OK (very aggressive acceleration)
                 } else if (peakOvershoot < 1.5 && fwdErr >= 2.0) {
-                    vote = 1; // UNDERSHOOT misclassified as overshoot-recovery (minor peak, final error high)
+                    vote = UNDERSHOOT; // misclassified as overshoot-recovery (minor peak, final error high)
                 } else {
-                    vote = 0; // OVERSHOOT that did NOT self-correct
+                    vote = OVERSHOOT; // that did NOT self-correct
                 }
             } else if (wentPast && fwdErr > 1.0) {
                 // Final position past target with significant error
                 // Distinguish: mild overshoot that didn't recover vs severe overshoot
                 double pctOver = (test.distance > 0) ? (fwdErr / test.distance * 100.0) : 0;
                 if (pctOver > 15.0 && peakOvershoot > 2.5) {
-                    vote = 0; // OVERSHOOT — severe, final position well past
+                    vote = OVERSHOOT; // severe, final position well past
                 } else if (pctOver > 5.0) {
-                    vote = 0; // OVERSHOOT — moderate, needs damping
+                    vote = OVERSHOOT; // moderate, needs damping
                 } else {
                     // Borderline: minor overshoot that didn't fully recover
-                    vote = (peakOvershoot > 3.0) ? 0 : 5; // OVERSHOOT only if peak was significant
+                    vote = (peakOvershoot > 3.0) ? OVERSHOOT : LOOKS_GOOD; // OVERSHOOT only if peak was significant
                 }
             } else if (stoppedShort && fwdErr > 3.0 && fwdTimeout) {
                 // Motion timed out while far from target
-                if (peakSpeed < 15.0) {
-                    vote = 3; // TOO_SLOW — barely moved + timed out (needs kP or profile tuning)
-                } else {
-                    vote = 1; // UNDERSHOOT with timeout (reached decent speed but not far enough)
-                }
+                vote = UNDERSHOOT;
             } else if (stoppedShort && fwdErr > 1.5 && !fwdTimeout) {
                 // Clean undershoot: stopped short of target, adequate settling time
                 // Distinguish severity based on distance
                 double pctShort = (test.distance > 0) ? (fwdErr / test.distance * 100.0) : 0;
                 if (pctShort > 20.0) {
-                    vote = 1; // UNDERSHOOT — significant percentage short (needs more kP)
+                    vote = UNDERSHOOT; // significant percentage short (needs more kP)
                 } else if (pctShort > 10.0) {
-                    vote = 1; // UNDERSHOOT — minor, but consistent
+                    vote = UNDERSHOOT; // minor, but consistent
                 } else {
-                    vote = 5; // GOOD — within acceptable tolerance
+                    vote = LOOKS_GOOD; // within acceptable tolerance
                 }
             } else if (stoppedShort && fwdErr > 1.0) {
-                vote = 1; // UNDERSHOOT — final position significantly short
-            } else if (lateralDrift > 2.5) {
-                vote = 4; // TOO_AGGRESSIVE — high lateral drift
-            } else if (peakSpeed > 80.0 && fwdErr < 1.5) {
-                vote = 4; // TOO_AGGRESSIVE — very fast snap but accuracy OK
+                vote = UNDERSHOOT; // final position significantly short
             } else if (fwdErr > 1.0 && overshootCount == 0 && !wentPast) {
                 // Only generic UNDERSHOOT if error is real and not overshooting
-                vote = 1; // UNDERSHOOT
+                vote = UNDERSHOOT;
             }
             testVotes[t] = vote;
 
@@ -682,7 +672,8 @@ inline bool guidedLateralPIDTuning() {
             char nextText[16] = "";
             if (!lastTest)
                 snprintf(nextText, sizeof(nextText), "%.0f\"%s", tests[t + 1].distance, tests[t + 1].includeReverse ? " + back" : "");
-            uiStepResult(bigText, vote == 5 && !results[t] ? "CLOSE" : VERDICT_WORDS[vote], results[t],
+            uiStepResult(bigText, vote != LOOKS_GOOD ? VERDICT_WORDS[vote]
+                                  : lateralDrift > 2.5 ? "DRIFTED" : results[t] ? VERDICT_WORDS[vote] : "CLOSE", results[t],
                          ICON_DRIVE, lastTest ? nullptr : nextText);
             
             // Close trajectory file for this test
@@ -829,15 +820,14 @@ inline bool guidedLateralPIDTuning() {
         const char* autoLabel = choiceNames[autoChoice];
         
         // For logging purposes, still generate the vote summary for reference
-        int voteCounts[6] = {}; // 0=OVER 1=UNDER 2=OSCIL 3=SLOW 4=AGGRO 5=GOOD
+        int voteCounts[LOOKS_GOOD + 1] = {}; // a Verdict for each test
         for (int i = 0; i < NUM_TESTS; i++) {
             if (testVotes[i] >= 0) voteCounts[testVotes[i]]++; // -1 = skipped
         }
         char voteSummary[80];
         snprintf(voteSummary, sizeof(voteSummary),
-                 "O:%d U:%d Osc:%d Sl:%d Ag:%d Good:%d",
-                 voteCounts[0], voteCounts[1], voteCounts[2],
-                 voteCounts[3], voteCounts[4], voteCounts[5]);
+                 "O:%d U:%d Osc:%d Good:%d",
+                 voteCounts[0], voteCounts[1], voteCounts[2], voteCounts[LOOKS_GOOD]);
         logEvent("AUTO_CLASSIFY", round, workingKP, workingKD, autoChoice + 1,
                  0, 0, roundAvgErr, voteSummary);
 
@@ -848,8 +838,9 @@ inline bool guidedLateralPIDTuning() {
         // Controller: UP/DOWN/LEFT/RIGHT to navigate buttons, A to select, X to skip
         drainTouch();
         // Initialize selected button based on auto-detected result
-        int selectedRow = (autoChoice < 3) ? 0 : 1;
-        int selectedCol = (autoChoice < 3) ? autoChoice : (autoChoice - 3);
+        const int perRow = VERDICT_COLUMNS[0];
+        int selectedRow = autoChoice / perRow;
+        int selectedCol = autoChoice % perRow;
         uint32_t lastNavTime = 0;
         int choice = -1;
         bool screenDirty = true;  // the selection moved
@@ -857,45 +848,24 @@ inline bool guidedLateralPIDTuning() {
         
         for (int sec = 15; sec > 0 && choice == -1; sec--) {
             controller.print(0, 0, "R%d [%d,%d] %s", round, selectedRow, selectedCol, autoLabel);
-            controller.print(1, 0, "U/D/L/R=Nav A=Sel X=Auto B=Skip");
+            controller.print(1, 0, "A=Select X=Auto B=Exit");
             
             for (int tick = 0; tick < 20 && choice == -1; tick++) {
                 if (tick == 0) uiRoundCountdown(VERDICT_WORDS[autoChoice], sec);
                 if (screenDirty) {
-                    const int selected = (selectedRow == 0) ? selectedCol : (3 + selectedCol);
-                    for (int i = 0; i < NUM_BUTTONS; i++)
+                    const int selected = selectedRow * perRow + selectedCol;
+                    for (int i = 0; i < VERDICT_COUNT; i++)
                         if (drawnButton < 0 || i == selected || i == drawnButton) drawVerdictButton(i, autoChoice, selected);
                     drawnButton = selected;
                     screenDirty = false;
                 }
                 
                 // Controller navigation
-                uint32_t now = pros::millis();
-                if (now - lastNavTime > 120) {  // 120ms debounce
-                    if (controller.get_digital(DIGITAL_UP)) {
-                        selectedRow = 0;
-                        screenDirty = true;
-                        lastNavTime = now;
-                    } else if (controller.get_digital(DIGITAL_DOWN)) {
-                        selectedRow = 1;
-                        screenDirty = true;
-                        lastNavTime = now;
-                    } else if (controller.get_digital(DIGITAL_LEFT)) {
-                        selectedCol = (selectedCol > 0) ? selectedCol - 1 : (selectedRow == 0 ? 2 : 3);
-                        screenDirty = true;
-                        lastNavTime = now;
-                    } else if (controller.get_digital(DIGITAL_RIGHT)) {
-                        int maxCol = (selectedRow == 0) ? 2 : 3;
-                        selectedCol = (selectedCol < maxCol) ? selectedCol + 1 : 0;
-                        screenDirty = true;
-                        lastNavTime = now;
-                    }
-                }
+                if (navigateButtons(selectedRow, selectedCol, VERDICT_COLUMNS, 2, lastNavTime)) screenDirty = true;
                 
                 // A button = select highlighted button
                 if (controller.get_digital_new_press(DIGITAL_A)) {
-                    choice = (selectedRow == 0) ? selectedCol : (3 + selectedCol);
-                    if (choice >= NUM_BUTTONS) choice = -1;
+                    choice = selectedRow * perRow + selectedCol;
                 }
                 
                 // X button = accept auto classification
@@ -903,13 +873,13 @@ inline bool guidedLateralPIDTuning() {
                     choice = -2;  // Special marker for auto acceptance
                 }
                 
-                // B button = skip to next round (treat as EXIT)
+                // B button = EXIT
                 if (controller.get_digital_new_press(DIGITAL_B)) {
-                    choice = 6;  // EXIT button index
+                    choice = EXIT_TUNER;
                 }
                 
                 // Handle touchscreen
-                int touchChoice = detectButtonPress(VERDICT_BUTTONS, NUM_BUTTONS);
+                int touchChoice = detectButtonPress(VERDICT_BUTTONS, VERDICT_COUNT);
                 if (touchChoice != -1) {
                     choice = touchChoice;
                 }
@@ -947,7 +917,7 @@ inline bool guidedLateralPIDTuning() {
         logEvent("OPERATOR_CHOICE", round, workingKP, workingKD, choice + 1,
                  0, 0, roundAvgErr, choiceDetail);
 
-        // Process the choice — 7 observation types
+        // Process the choice
         // Escalation: count consecutive same choices to escalate adjustment
         int consecSame = 1;
         for (int r = round - 2; r >= 0; r--) {
@@ -961,7 +931,7 @@ inline bool guidedLateralPIDTuning() {
         double kdAdj = latKdStep(roundAvgErr);
 
         // EXIT, or LOOKS GOOD picked by a person, is final: skip the automatic overrides below
-        bool finalChoice = (choice == 6) || (userChose && choice == 5);
+        bool finalChoice = (choice == EXIT_TUNER) || (userChose && choice == LOOKS_GOOD);
 
         // ─── ERROR DEGRADATION DETECTION & RECOVERY ──────────────────
         // CRITICAL: Stop spiral by detecting when error gets worse and reversing course
@@ -985,8 +955,8 @@ inline bool guidedLateralPIDTuning() {
                     workingKD = kdHistory[round - 2];
                     
                     // Force UNDERSHOOT strategy (opposite of OSCILLATES that caused spiral)
-                    if (choice == 2) {  // If OSCILLATES classified, switch to UNDERSHOOT
-                        choice = 1;
+                    if (choice == OSCILLATES) {  // If OSCILLATES classified, switch to UNDERSHOOT
+                        choice = UNDERSHOOT;
                         char recoveryMsg[96];
                         snprintf(recoveryMsg, sizeof(recoveryMsg),
                                  "RECOVERY_OVERRIDE: OSCILLATES classification reversed to UNDERSHOOT (error worsening)");
@@ -1023,8 +993,8 @@ inline bool guidedLateralPIDTuning() {
                      currentRatio, MAX_RATIO, 0, ratioMsg);
             
             // If ratio is critically high (>10), force UNDERSHOOT to recover
-            if (currentRatio > 10.0 && choice == 2) {  // OSCILLATES triggered this spiral
-                choice = 1;  // Force UNDERSHOOT strategy instead
+            if (currentRatio > 10.0 && choice == OSCILLATES) {  // OSCILLATES triggered this spiral
+                choice = UNDERSHOOT;  // Force UNDERSHOOT strategy instead
                 char criticalMsg[96];
                 snprintf(criticalMsg, sizeof(criticalMsg),
                          "CRITICAL_RATIO: Overriding OSCILLATES→UNDERSHOOT (ratio=%.1f)",
@@ -1065,7 +1035,7 @@ inline bool guidedLateralPIDTuning() {
             logEvent("RESET_TO_BEST", round, workingKP, workingKD, 5, 0, 0, 0, resetMsg);
             
             // Force UNDERSHOOT approach for recovery
-            choice = 1;
+            choice = UNDERSHOOT;
         }
 
         // ─── DECISION MATRIX LOGGING ────────────────────────────────
@@ -1084,7 +1054,7 @@ inline bool guidedLateralPIDTuning() {
         char actionBuf[96];
         const char* actionMsg = actionBuf;
         switch (choice) {
-            case 0: { // OVERSHOOT → intelligent damping strategy with conditional kP reduction
+            case OVERSHOOT: { // intelligent damping strategy with conditional kP reduction
                 // Overshoot Root-Cause Analysis
                 double pctOver = (roundTestDistances.size() > 0) ? 
                     (roundAvgErr / roundTestDistances.back() * 100.0) : 0;
@@ -1118,7 +1088,7 @@ inline bool guidedLateralPIDTuning() {
                 }
                 
                 // Apply escalation for persistent overshoot (3+ consecutive rounds)
-                if (escalated && choice == 0) {
+                if (escalated && choice == OVERSHOOT) {
                     kdInc = kdAdj * 2.0;   // Maximum damping
                     kpAdjLocal = kpAdj * 0.8;  // Significant kP reduction
                 }
@@ -1135,7 +1105,7 @@ inline bool guidedLateralPIDTuning() {
                          kdInc, kpAdjStr, roundAvgErr, roundPeakOvershoot, pctOver);
                 break;
             }
-            case 1: { // UNDERSHOOT → intelligent kP adjustment with conditional kD reduction
+            case UNDERSHOOT: { // intelligent kP adjustment with conditional kD reduction
                 // Undershoot Severity Classification
                 double pctShort = (roundTestDistances.size() > 0) ? 
                     (roundAvgErr / roundTestDistances.back() * 100.0) : 0;
@@ -1143,7 +1113,7 @@ inline bool guidedLateralPIDTuning() {
                 double kpInc = kpAdj;  // default increase
                 double kdAdjLocal = 0.0;  // typically no kD adjustment
                 bool hasTimeout = (roundTimeoutTests > 0);
-                bool escalatedUndershoot = escalated && (choice == 1);
+                bool escalatedUndershoot = escalated && (choice == UNDERSHOOT);
                 
                 // Analyze undershoot type and adjust strategy
                 if (roundAvgErr < 1.0) {
@@ -1181,7 +1151,7 @@ inline bool guidedLateralPIDTuning() {
                          hasTimeout ? " [TIMEOUT]" : "");
                 break;
             }
-            case 2: { // OSCILLATES → intelligent kP/kD adjustment based on severity
+            case OSCILLATES: { // intelligent kP/kD adjustment based on severity
                 // Oscillation Severity Classification
                 double kdMultiplier = 1.5;  // default multiplier
                 const char* severityLabel = "Medium";
@@ -1212,7 +1182,7 @@ inline bool guidedLateralPIDTuning() {
                 }
                 
                 // Apply escalation if persistent oscillation (3+ consecutive rounds)
-                if (escalated && choice == 2) {
+                if (escalated && choice == OSCILLATES) {
                     kpRed = kpAdj * 2.0;   // Double kP reduction on escalation
                     kdInc = kdAdj * 2.5;   // Maximum damping boost
                     severityLabel = "SEVERE (ESCALATED)";
@@ -1228,25 +1198,7 @@ inline bool guidedLateralPIDTuning() {
                          roundOscillationTests, roundAvgErr);
                 break;
             }
-            case 3: { // TOO SLOW → increase kP, decrease kD (proportional)
-                workingKP += kpAdj;
-                double kdRed = kdAdj * 0.5;
-                if (workingKD > kdRed) workingKD -= kdRed;
-                snprintf(actionBuf, sizeof(actionBuf),
-                         "kP +%.2f, kD -%.2f (err=%.2fin, speed up)",
-                         kpAdj, kdRed, roundAvgErr);
-                break;
-            }
-            case 4: { // TOO AGGRESSIVE → decrease kP, increase kD (small proportional)
-                double kpRed = kpAdj * 0.5;
-                workingKP = (workingKP > kpRed) ? workingKP - kpRed : workingKP;
-                workingKD += kdAdj * 0.5;
-                snprintf(actionBuf, sizeof(actionBuf),
-                         "kP -%.2f, kD +%.2f (err=%.2fin, smoother)",
-                         kpRed, kdAdj * 0.5, roundAvgErr);
-                break;
-            }
-            case 5: { // LOOKS GOOD → check stability criteria before completing
+            case LOOKS_GOOD: { // check stability criteria before completing
                 // Stability check: only complete if error metrics are within acceptable bounds
                 // OR if we've had 2+ consecutive rounds with maxErr under 0.8"
                 bool meetsStabilityGoal = userChose;  // the operator's decision is final
@@ -1282,21 +1234,21 @@ inline bool guidedLateralPIDTuning() {
                     // If maxErr is high, select OVERSHOOT; if avgErr is low, we're close
                     if (roundMaxErr > 1.0) {
                         // Still overshooting badly, increase damping
-                        choice = 0;  // Treat as OVERSHOOT
+                        choice = OVERSHOOT;
                         workingKD += latKdStep(roundAvgErr);
                         snprintf(actionBuf, sizeof(actionBuf),
                                  "AUTO-CONT: maxErr=%.2f too high, kD +%.2f (continue tuning)",
                                  roundMaxErr, latKdStep(roundAvgErr));
                     } else if (roundAvgErr > 0.5) {
                         // Average error still too high, increase overall responsiveness
-                        choice = 1;  // Treat as UNDERSHOOT
+                        choice = UNDERSHOOT;
                         workingKP += latKpStep(roundAvgErr) * 0.5;
                         snprintf(actionBuf, sizeof(actionBuf),
                                  "AUTO-CONT: avgErr=%.2f too high, kP +%.2f (continue tuning)",
                                  roundAvgErr, latKpStep(roundAvgErr) * 0.5);
                     } else {
                         // Errors are good but not stable yet, fine-tune
-                        choice = 4;  // Treat as TOO AGGRESSIVE (smooth it out)
+                        choice = OSCILLATES;  // smooth it out
                         workingKP = (workingKP > latKpStep(roundAvgErr) * 0.3) ? 
                                     workingKP - latKpStep(roundAvgErr) * 0.3 : workingKP;
                         workingKD += latKdStep(roundAvgErr) * 0.3;
@@ -1316,7 +1268,7 @@ inline bool guidedLateralPIDTuning() {
                 }
                 break;
             }
-            case 6: // EXIT → quit, restore originals
+            case EXIT_TUNER:  // quit, restore originals
                 done = true;
                 exited = true;
                 workingKP = startKP;
@@ -1435,7 +1387,7 @@ inline bool guidedLateralPIDTuning() {
             }
 
             // Oscillation cross-round analysis
-            if (roundOscillationTests > 0 && choice == 2) {
+            if (roundOscillationTests > 0 && choice == OSCILLATES) {
                 // Current round had oscillation AND user/auto chose OSCILLATES
                 double ratio = workingKP > 0.01 ? workingKD / workingKP : 999.0;
                 snprintf(insight, sizeof(insight),
@@ -1446,7 +1398,7 @@ inline bool guidedLateralPIDTuning() {
                          (double)roundOscillationTests, ratio, roundPeakOvershoot, insight);
             }
             // Oscillation detected by trajectory but user chose differently
-            if (roundOscillationTests >= 3 && choice != 2) {
+            if (roundOscillationTests >= 3 && choice != OSCILLATES) {
                 snprintf(insight, sizeof(insight),
                          "OSCILLATION_MISMATCH: %d/%d tests showed oscillation in trajectory "
                          "but classified as %s - check if robot wobbles near target",
@@ -1518,9 +1470,9 @@ inline bool guidedLateralPIDTuning() {
 
     char distrib[128];
     snprintf(distrib, sizeof(distrib),
-             "Over=%d Under=%d Osc=%d Slow=%d Aggro=%d Good=%d Exit=%d",
+             "Over=%d Under=%d Osc=%d Good=%d Exit=%d",
              choiceCounts[0], choiceCounts[1], choiceCounts[2],
-             choiceCounts[3], choiceCounts[4], choiceCounts[5], choiceCounts[6]);
+             choiceCounts[3], choiceCounts[4]);
     logEvent("CHOICE_DISTRIBUTION", totalRounds, workingKP, workingKD, 0, 0, 0, 0, distrib);
 
     for (int i = 0; i < totalRounds; i++) {
@@ -1556,14 +1508,6 @@ inline bool guidedLateralPIDTuning() {
         } else if (choiceCounts[2] >= 2) {
             logEvent("RECOMMENDATION", totalRounds, workingKP, workingKD, 0, 0, 0, 0,
                      "Multiple OSCILLATION reports. Consider slew rate or reducing kP further.");
-        }
-        if (choiceCounts[3] >= 2) {
-            logEvent("RECOMMENDATION", totalRounds, workingKP, workingKD, 0, 0, 0, 0,
-                     "Multiple TOO_SLOW reports. kD/kP ratio may be too high.");
-        }
-        if (choiceCounts[4] >= 2) {
-            logEvent("RECOMMENDATION", totalRounds, workingKP, workingKD, 0, 0, 0, 0,
-                     "Multiple TOO_AGGRESSIVE reports. Consider lowering kP or adding slew rate.");
         }
     }
 
@@ -1640,7 +1584,7 @@ inline bool guidedLateralPIDTuning() {
     }
 
     // Exhausted warning
-    if (totalRounds >= MAX_ROUNDS && !exited && choiceCounts[5] == 0) {
+    if (totalRounds >= MAX_ROUNDS && !exited && choiceCounts[LOOKS_GOOD] == 0) {
         logEvent("WARNING", totalRounds, workingKP, workingKD, 0, 0, 0, 0,
                  "EXHAUSTED: Hit max rounds without LOOKS_GOOD. May need different starting values or manual tuning.");
     }
@@ -1648,7 +1592,7 @@ inline bool guidedLateralPIDTuning() {
     // Operator consistency warning
     {
         int usedTypes = 0;
-        for (int i = 0; i < NUM_BUTTONS - 1; i++) {
+        for (int i = 0; i < EXIT_TUNER; i++) {
             if (choiceCounts[i] > 0) usedTypes++;
         }
         if (usedTypes >= 4 && totalRounds >= 4) {

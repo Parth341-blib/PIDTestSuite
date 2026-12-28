@@ -29,13 +29,12 @@ inline void angularPIDTuning() {
 // HOW IT WORKS:
 //   1. Starts with current kP and kD from angular_controller.
 //   2. Runs a 7-turn test (45/135/90/270/180/330/0).
-//   3. Shows 7 touchscreen buttons with observations:
-//        [1] Overshoots     [2] Undershoots    [3] Oscillates
-//        [4] Too Slow       [5] Too Aggressive  [6] Looks Good!
-//        [7] EXIT
+//   3. Shows 5 touchscreen buttons:
+//        OVERSHOOT    UNDERSHOOT
+//        OSCILLATES   LOOKS GOOD   EXIT
 //   4. After the operator taps a button (or auto-classification accepted),
 //      the code adjusts the PID and re-runs.
-//   5. Repeats until operator selects "Looks Good!" or 10 rounds.
+//   5. Repeats until operator selects "LOOKS GOOD" or 10 rounds.
 // ═══════════════════════════════════════════════════════════════════════
 
 // Returns false if the person went back before anything ran.
@@ -135,7 +134,6 @@ inline bool guidedAngularPIDTuning() {
         if (avgErr < 6.0) return 1.5 + (avgErr - 3.0) * 0.50;
         return 3.0 + std::min((avgErr - 6.0) * 0.25, 1.0);
     };
-    constexpr int NUM_BUTTONS = 7;
 
     // History tracking for pattern analysis
     int choiceHistory[MAX_ROUNDS] = {};
@@ -144,7 +142,7 @@ inline bool guidedAngularPIDTuning() {
     double kpHistory[MAX_ROUNDS] = {};
     double kdHistory[MAX_ROUNDS] = {};
     int totalRounds = 0;
-    int choiceCounts[NUM_BUTTONS] = {};
+    int choiceCounts[VERDICT_COUNT] = {};
     
     // Best round tracking (for Tier 3 improved logic)
     bool bestHadEnoughTurns = false;
@@ -152,9 +150,8 @@ inline bool guidedAngularPIDTuning() {
     double bestErrorFound = 999.0;
     double bestKPFound = workingKP;
     double bestKDFound = workingKD;
-    const char* choiceNames[NUM_BUTTONS] = {
-        "OVERSHOOT", "UNDERSHOOT", "OSCILLATES",
-        "TOO_SLOW", "TOO_AGGRESSIVE", "LOOKS_GOOD", "EXIT"
+    const char* choiceNames[VERDICT_COUNT] = {  // for the log
+        "OVERSHOOT", "UNDERSHOOT", "OSCILLATES", "LOOKS_GOOD", "EXIT"
     };
 
     auto applyPID = [&]() {
@@ -326,52 +323,35 @@ inline bool guidedAngularPIDTuning() {
             bool timedOut = elapsed >= 4000;
 
             // AUTO-CLASSIFY THIS TURN (IMPROVED: Stricter thresholds)
-            int classification = 5;
+            int classification = LOOKS_GOOD;
             const char* classLabel = "GOOD";
 
             if (overshootCount >= 2) {
                 // 2+ overshoots = oscillation problem
-                classification = 2;
+                classification = OSCILLATES;
                 classLabel = "OSCILLATES";
             } else if (overshootCount == 1 && err < 1.0 && peakOvershoot < 5.0) {
                 // Single small overshoot, very low error - IMPROVED: stricter thresholds
-                classification = 5;
+                classification = LOOKS_GOOD;
                 classLabel = "GOOD (minor overshoot)";
             } else if (overshootCount == 1 && (err >= 1.0 || peakOvershoot >= 5.0)) {
                 // Single overshoot but significant - IMPROVED: lower threshold
-                classification = 0;
+                classification = OVERSHOOT;
                 classLabel = "OVERSHOOT";
-            } else if (err > 5.0 && timedOut) {
-                // High error + timeout = undershoot/slow
-                if (peakVelocity < 100.0) {
-                    classification = 3;
-                    classLabel = "TOO_SLOW";
-                } else {
-                    classification = 1;
-                    classLabel = "UNDERSHOOT";
-                }
-            } else if (err > 2.0) {
-                // Moderate error
-                classification = 1;
-                classLabel = "UNDERSHOOT";
             } else if (err > 1.0) {
-                // Borderline error - NEW: Better granularity
-                classification = 4;
-                classLabel = "BORDERLINE";
-            } else if (peakVelocity > 800.0 && err < 1.0) {
-                // Very aggressive but accurate
-                classification = 4;
-                classLabel = "AGGRESSIVE";
+                // It never got more than 1 degree past the target, so it stopped short
+                classification = UNDERSHOOT;
+                classLabel = "UNDERSHOOT";
             } else {
                 // Low error, no issues
-                classification = 5;
+                classification = LOOKS_GOOD;
                 classLabel = "GOOD";
             }
 
             turnVotes[s] = classification;
 
             // NEW: Track oscillating turns AND total overshoot severity
-            if (classification == 2) {
+            if (classification == OSCILLATES) {
                 roundOscillatingTurns++;
                 roundTotalOvershoots += overshootCount;  // Sum of actual heading crossings
             }
@@ -395,9 +375,7 @@ inline bool guidedAngularPIDTuning() {
             snprintf(bigText, sizeof(bigText), "%.1f" UI_DEG, err);
             char nextText[16] = "";
             if (!lastTurn) snprintf(nextText, sizeof(nextText), "%.0f" UI_DEG, targets[s + 1]);
-            // Choice 4 also covers errors that are just over the limit
-            const char* word = classification == 4 && err > 1.0 ? "CLOSE" : VERDICT_WORDS[classification];
-            uiStepResult(bigText, word, results[s], ICON_TURN, lastTurn ? nullptr : nextText);
+            uiStepResult(bigText, VERDICT_WORDS[classification], results[s], ICON_TURN, lastTurn ? nullptr : nextText);
             
             // Close trajectory file for this turn
             closeTrajFile(s);
@@ -514,66 +492,50 @@ inline bool guidedAngularPIDTuning() {
         float turnWeights[7] = {1.0f, 1.0f, 2.0f, 2.0f, 2.0f, 1.0f, 0.5f};  // 45°, 135°, 90°, 270°, 180°, 330°, 0°
         
         // Calculate weighted vote counts for each classification
-        double weightedVoteCounts[6] = {0, 0, 0, 0, 0, 0};
+        double weightedVoteCounts[LOOKS_GOOD + 1] = {};
         for (int i = 0; i < 7; i++) {
             if (turnVotes[i] >= 0) weightedVoteCounts[turnVotes[i]] += turnWeights[i];
         }
         
         // Count raw votes for summary display
-        int voteCounts[6] = {};
+        int voteCounts[LOOKS_GOOD + 1] = {};
         for (int i = 0; i < 7; i++) {
             if (turnVotes[i] >= 0) voteCounts[turnVotes[i]]++; // -1 = skipped
         }
         
         // IMPROVED: Stricter validation with consistency checks
-        int autoChoice = 5;  // default
+        int autoChoice = LOOKS_GOOD;  // default
         double maxWeightedVotes = 0;
         
         // Check for oscillation/overshoot contamination
-        bool hasOscillation = (voteCounts[2] > 0);   // Any OSCILLATES votes
-        bool hasOvershoot = (voteCounts[0] > 0);     // Any OVERSHOOT votes
-        bool hasUndershoot = (voteCounts[1] > 0);    // Any UNDERSHOOT votes
-        bool hasAggressive = (voteCounts[4] > 0);    // Any AGGRESSIVE votes
+        bool hasOscillation = (voteCounts[OSCILLATES] > 0);
+        bool hasOvershoot = (voteCounts[OVERSHOOT] > 0);
+        bool mildOscillation = false;  // one bad turn in a good round: adjust only a little
         
         // NEW: Rule 1 - Oscillation is a deal-breaker for LOOKS_GOOD
         if (hasOscillation) {
-            if (voteCounts[5] >= 6) {
-                // Many GOOD votes but still has oscillation
-                // Force re-tuning with BORDERLINE classification
-                autoChoice = 4;  // BORDERLINE - needs more rounds
-            } else {
-                // Oscillation with lower GOOD count
-                autoChoice = 2;  // OSCILLATES - clearly needs correction
-            }
+            // Even with 6 good turns, one that oscillates means the round needs a correction
+            autoChoice = OSCILLATES;
+            mildOscillation = voteCounts[LOOKS_GOOD] >= 6;
         }
         // NEW: Rule 2 - Cardinal angle consistency check (90°, 270°, 180°)
-        else if (voteCounts[5] >= 6 && !hasOscillation && !hasOvershoot) {
+        else if (voteCounts[LOOKS_GOOD] >= 6 && !hasOscillation && !hasOvershoot) {
             // Requires 6-7 GOOD with no oscillation
             // Check if cardinal angles are consistently GOOD
-            int cardinalGoodCount = 0;
-            if (turnVotes[2] == 5) cardinalGoodCount++;  // 90° GOOD
-            if (turnVotes[3] == 5) cardinalGoodCount++;  // 270° GOOD
-            if (turnVotes[4] == 5) cardinalGoodCount++;  // 180° GOOD
-            
-            if (cardinalGoodCount >= 3) {
-                // All cardinal angles are GOOD - stable on critical angles
-                autoChoice = 5;  // LOOKS_GOOD
-            } else if (cardinalGoodCount == 2) {
-                // 2/3 cardinal angles good - borderline
-                autoChoice = 4;  // BORDERLINE
-            } else {
-                // Cardinal angles not consistently GOOD
-                autoChoice = 1;  // UNDERSHOOT (needs more tuning)
-            }
+            // (skipped turns do not count against it)
+            bool cardinalsGood = true;
+            for (int i = 2; i <= 4; i++)  // 90°, 270°, 180°
+                if (turnVotes[i] >= 0 && turnVotes[i] != LOOKS_GOOD) cardinalsGood = false;
+            autoChoice = cardinalsGood ? LOOKS_GOOD : UNDERSHOOT;
         }
         // NEW: Rule 3 - High error even with GOOD majority
-        else if (roundAvgErr > 2.0 && voteCounts[5] >= 5) {
+        else if (roundAvgErr > 2.0 && voteCounts[LOOKS_GOOD] >= 5) {
             // Error validation: even if votes say GOOD, error too high
-            autoChoice = 1;  // UNDERSHOOT
+            autoChoice = UNDERSHOOT;
         }
         // Default: Find highest weighted votes
         else {
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i <= LOOKS_GOOD; i++) {
                 if (weightedVoteCounts[i] > maxWeightedVotes) {
                     maxWeightedVotes = weightedVoteCounts[i];
                     autoChoice = i;
@@ -586,9 +548,9 @@ inline bool guidedAngularPIDTuning() {
         const char* autoLabel = choiceNames[autoChoice];
         char voteSummary[160];
         snprintf(voteSummary, sizeof(voteSummary),
-                 "Raw O:%d U:%d Osc:%d Sl:%d Ag:%d Good:%d | Weighted: %s (%.1f pts)",
+                 "Raw O:%d U:%d Osc:%d Good:%d | Weighted: %s (%.1f pts)",
                  voteCounts[0], voteCounts[1], voteCounts[2],
-                 voteCounts[3], voteCounts[4], voteCounts[5],
+                 voteCounts[LOOKS_GOOD],
                  autoLabel, maxWeightedVotes);
         logEvent("AUTO_CLASSIFY", round, workingKP, workingKD, autoChoice + 1,
                  0, 0, roundAvgErr, voteSummary);
@@ -600,8 +562,9 @@ inline bool guidedAngularPIDTuning() {
         // Controller: UP/DOWN/LEFT/RIGHT to navigate buttons, A to select, X to skip
         drainTouch();
         // Initialize selected button based on auto-detected result
-        int selectedRow = (autoChoice < 3) ? 0 : 1;
-        int selectedCol = (autoChoice < 3) ? autoChoice : (autoChoice - 3);
+        const int perRow = VERDICT_COLUMNS[0];
+        int selectedRow = autoChoice / perRow;
+        int selectedCol = autoChoice % perRow;
         uint32_t lastNavTime = 0;
         int choice = -1;
         bool screenDirty = true;  // the selection moved
@@ -609,45 +572,24 @@ inline bool guidedAngularPIDTuning() {
         
         for (int sec = 15; sec > 0 && choice == -1; sec--) {
             controller.print(0, 0, "R%d [%d,%d] %s", round, selectedRow, selectedCol, autoLabel);
-            controller.print(1, 0, "A=Select X=Auto B=Skip");
+            controller.print(1, 0, "A=Select X=Auto B=Exit");
             
             for (int tick = 0; tick < 20 && choice == -1; tick++) {
                 if (tick == 0) uiRoundCountdown(VERDICT_WORDS[autoChoice], sec);
                 if (screenDirty) {
-                    const int selected = (selectedRow == 0) ? selectedCol : (3 + selectedCol);
-                    for (int i = 0; i < NUM_BUTTONS; i++)
+                    const int selected = selectedRow * perRow + selectedCol;
+                    for (int i = 0; i < VERDICT_COUNT; i++)
                         if (drawnButton < 0 || i == selected || i == drawnButton) drawVerdictButton(i, autoChoice, selected);
                     drawnButton = selected;
                     screenDirty = false;
                 }
                 
                 // Controller navigation
-                uint32_t now = pros::millis();
-                if (now - lastNavTime > 120) {  // 120ms debounce
-                    if (controller.get_digital(DIGITAL_UP)) {
-                        selectedRow = 0;
-                        screenDirty = true;
-                        lastNavTime = now;
-                    } else if (controller.get_digital(DIGITAL_DOWN)) {
-                        selectedRow = 1;
-                        screenDirty = true;
-                        lastNavTime = now;
-                    } else if (controller.get_digital(DIGITAL_LEFT)) {
-                        selectedCol = (selectedCol > 0) ? selectedCol - 1 : (selectedRow == 0 ? 2 : 3);
-                        screenDirty = true;
-                        lastNavTime = now;
-                    } else if (controller.get_digital(DIGITAL_RIGHT)) {
-                        int maxCol = (selectedRow == 0) ? 2 : 3;
-                        selectedCol = (selectedCol < maxCol) ? selectedCol + 1 : 0;
-                        screenDirty = true;
-                        lastNavTime = now;
-                    }
-                }
+                if (navigateButtons(selectedRow, selectedCol, VERDICT_COLUMNS, 2, lastNavTime)) screenDirty = true;
                 
                 // A button = select highlighted button
                 if (controller.get_digital_new_press(DIGITAL_A)) {
-                    choice = (selectedRow == 0) ? selectedCol : (3 + selectedCol);
-                    if (choice >= NUM_BUTTONS) choice = -1;
+                    choice = selectedRow * perRow + selectedCol;
                 }
                 
                 // X button = accept auto classification
@@ -655,13 +597,13 @@ inline bool guidedAngularPIDTuning() {
                     choice = -2;  // Special marker for auto acceptance
                 }
                 
-                // B button = skip to next round (treat as EXIT)
+                // B button = EXIT
                 if (controller.get_digital_new_press(DIGITAL_B)) {
-                    choice = 6;  // EXIT button index
+                    choice = EXIT_TUNER;
                 }
                 
                 // Handle touchscreen
-                int touchChoice = detectButtonPress(VERDICT_BUTTONS, NUM_BUTTONS);
+                int touchChoice = detectButtonPress(VERDICT_BUTTONS, VERDICT_COUNT);
                 if (touchChoice != -1) {
                     choice = touchChoice;
                 }
@@ -724,11 +666,11 @@ inline bool guidedAngularPIDTuning() {
         double errorDegradationFromBest = roundAvgErr - bestErrorFound;
         bool errorWorseThanBest = errorDegradationFromBest > 0.3;  // >0.3° worse than best
         
-        if (choice == 5 && !userChose && !enoughTurns) {
+        if (choice == LOOKS_GOOD && !userChose && !enoughTurns) {
             // Looks good so far, but do not finish by itself on so few turns
             logEvent("INSIGHT", round, workingKP, workingKD, 0, 0, 0, roundAvgErr,
                      "LOOKS GOOD, but too many turns were skipped - repeating with the same gains");
-        } else if (choice == 5) {  // LOOKS_GOOD selected
+        } else if (choice == LOOKS_GOOD) {  // LOOKS_GOOD selected
             if (userChose) {
                 done = true;  // the operator's decision is final
             } else if (round == 1) {
@@ -748,7 +690,7 @@ inline bool guidedAngularPIDTuning() {
                     logEvent("INSIGHT", round, workingKP, workingKD, 0, 
                              bestErrorFound, roundAvgErr, 0, insightMsg);
                     done = false;
-                    choice = 1;  // Force re-tuning
+                    choice = UNDERSHOOT;  // Force re-tuning
                 } else {
                     // Multi-round convergence validation (round 2+)
                     double prevRoundError = avgErrHistory[round - 2];
@@ -764,7 +706,7 @@ inline bool guidedAngularPIDTuning() {
                         logEvent("INSIGHT", round, workingKP, workingKD, 0, 
                                  prevRoundError, currRoundError, 0, insightMsg);
                         done = false;
-                        choice = 1;  // Force re-tuning
+                        choice = UNDERSHOOT;  // Force re-tuning
                     } else {
                         // Error stable or improving - convergence acceptable
                         char insightMsg[160];
@@ -780,7 +722,7 @@ inline bool guidedAngularPIDTuning() {
         }
 
         switch (choice) {
-            case 0: {
+            case OVERSHOOT: {
                 workingKD += kdAdj;
                 if (escalated) {
                     double kpRed = kpAdj * 0.5;
@@ -795,7 +737,7 @@ inline bool guidedAngularPIDTuning() {
                 }
                 break;
             }
-            case 1: {
+            case UNDERSHOOT: {
                 // UNDERSHOOT: Smarter escalation based on motor status
                 if (escalated) {
                     if (motorSaturated || workingKD <= 17.0) {
@@ -824,7 +766,7 @@ inline bool guidedAngularPIDTuning() {
                 }
                 break;
             }
-            case 2: {
+            case OSCILLATES: {
                 // ADAPTIVE OSCILLATION ADJUSTMENT: Scale based on SEVERITY (total overshoots)
                 // Higher total overshoot counts mean heading crossed target more times = worse oscillation
                 // Strategy: Aggressive scaling when severity is high (many heading crossings)
@@ -866,6 +808,10 @@ inline bool guidedAngularPIDTuning() {
                     kdScale = 1.5;  // kD +1.6875
                 }
                 // 1-2 total overshoots use base scale (1.0)
+                if (mildOscillation && !userChose) {
+                    kpScale = 0.5;
+                    kdScale = 1.0 / 3.0;
+                }
                 
                 // EDGE CASE: Error degradation detection
                 // If current round error is worse than previous round AND severity is similar,
@@ -905,31 +851,13 @@ inline bool guidedAngularPIDTuning() {
                 workingKD += kdInc;
                 break;
             }
-            case 3: {
-                workingKP += kpAdj;
-                double kdRed = kdAdj * 0.5;
-                if (workingKD > kdRed) workingKD -= kdRed;
-                snprintf(actionBuf, sizeof(actionBuf),
-                         "kP +%.2f, kD -%.2f (err=%.1f deg, speed up)",
-                         kpAdj, kdRed, roundAvgErr);
-                break;
-            }
-            case 4: {
-                double kpRed = kpAdj * 0.5;
-                workingKP = (workingKP > kpRed) ? workingKP - kpRed : workingKP;
-                workingKD += kdAdj * 0.5;
-                snprintf(actionBuf, sizeof(actionBuf),
-                         "kP -%.2f, kD +%.2f (err=%.1f deg, smoother)",
-                         kpRed, kdAdj * 0.5, roundAvgErr);
-                break;
-            }
-            case 5:
+            case LOOKS_GOOD:
                 accepted = done;
                 actionMsg = done ? "TUNING COMPLETE - values accepted"
                           : !enoughTurns ? "KEPT: too many turns skipped, repeating with the same values"
                                  : "LOOKS GOOD - repeating with the same gains to confirm";
                 break;
-            case 6:
+            case EXIT_TUNER:
                 done = true;
                 exited = true;
                 workingKP = startKP;
@@ -1067,7 +995,7 @@ inline bool guidedAngularPIDTuning() {
                 double spreadErr = std::max({lastThree[0], lastThree[1], lastThree[2]}) - 
                                    std::min({lastThree[0], lastThree[1], lastThree[2]});
                 
-                if (spreadErr < 0.4 && choiceHistory[round-1] == 1) {  // UNDERSHOOT persistent
+                if (spreadErr < 0.4 && choiceHistory[round-1] == UNDERSHOOT) {  // UNDERSHOOT persistent
                     snprintf(insight, sizeof(insight),
                              "CONVERGENCE_DETECTED: Error stable at %.2f±%.2f deg over 3 rounds. "
                              "Likely hardware-limited. Consider ending tuning.",
@@ -1089,7 +1017,7 @@ inline bool guidedAngularPIDTuning() {
             if (round >= 5) {
                 int underCount = 0;
                 for (int r = round - 5; r < round; r++) {
-                    if (r >= 0 && choiceHistory[r] == 1) underCount++;
+                    if (r >= 0 && choiceHistory[r] == UNDERSHOOT) underCount++;
                 }
                 if (underCount >= 5) {  // 5+ consecutive UNDERSHOOTs
                     snprintf(insight, sizeof(insight),
@@ -1154,9 +1082,9 @@ inline bool guidedAngularPIDTuning() {
 
     char distrib[128];
     snprintf(distrib, sizeof(distrib),
-             "Over=%d Under=%d Osc=%d Slow=%d Aggro=%d Good=%d Exit=%d",
+             "Over=%d Under=%d Osc=%d Good=%d Exit=%d",
              choiceCounts[0], choiceCounts[1], choiceCounts[2],
-             choiceCounts[3], choiceCounts[4], choiceCounts[5], choiceCounts[6]);
+             choiceCounts[3], choiceCounts[4]);
     logEvent("CHOICE_DISTRIBUTION", totalRounds, workingKP, workingKD, 0, 0, 0, 0, distrib);
 
     for (int i = 0; i < totalRounds; i++) {
@@ -1192,14 +1120,6 @@ inline bool guidedAngularPIDTuning() {
         } else if (choiceCounts[2] >= 2) {
             logEvent("RECOMMENDATION", totalRounds, workingKP, workingKD, 0, 0, 0, 0,
                      "Multiple OSCILLATION reports. Consider slew rate or reducing kP further.");
-        }
-        if (choiceCounts[3] >= 2) {
-            logEvent("RECOMMENDATION", totalRounds, workingKP, workingKD, 0, 0, 0, 0,
-                     "Multiple TOO_SLOW reports. kD/kP ratio may be too high.");
-        }
-        if (choiceCounts[4] >= 2) {
-            logEvent("RECOMMENDATION", totalRounds, workingKP, workingKD, 0, 0, 0, 0,
-                     "Multiple TOO_AGGRESSIVE reports. Consider lowering kP or adding slew rate.");
         }
     }
 
@@ -1250,14 +1170,14 @@ inline bool guidedAngularPIDTuning() {
         logEvent("VOLATILITY", totalRounds, workingKP, workingKD, 0, mean, stddev, 0, volDetail);
     }
 
-    if (totalRounds >= MAX_ROUNDS && !exited && choiceCounts[5] == 0) {
+    if (totalRounds >= MAX_ROUNDS && !exited && choiceCounts[LOOKS_GOOD] == 0) {
         logEvent("WARNING", totalRounds, workingKP, workingKD, 0, 0, 0, 0,
                  "EXHAUSTED: Hit max rounds without LOOKS_GOOD.");
     }
 
     {
         int usedTypes = 0;
-        for (int i = 0; i < NUM_BUTTONS - 1; i++) {
+        for (int i = 0; i < EXIT_TUNER; i++) {
             if (choiceCounts[i] > 0) usedTypes++;
         }
         if (usedTypes >= 4 && totalRounds >= 4) {

@@ -22,13 +22,11 @@
 │ Clear 80 inches straight ahead, mark start with tape │
 │                                                      │
 │ Observation Buttons:                                 │
-│ [TOO FAR]  → raise kD (lower kP if it persists)      │
-│ [SHORT]    → raise kP                                │
-│ [WOBBLES]  → lower kP, raise kD                      │
-│ [SLOW]     → raise kP, lower kD                      │
-│ [JERKY]    → lower kP, raise kD                      │
-│ [GOOD]     → done, keep these values ✓               │
-│ [EXIT]     → stop, put the old values back           │
+│ [OVERSHOOT]   → raise kD (lower kP if it persists)   │
+│ [UNDERSHOOT]  → raise kP                             │
+│ [OSCILLATES]  → lower kP, raise kD                   │
+│ [LOOKS GOOD]  → done, keep these values ✓            │
+│ [EXIT]        → stop, put the old values back        │
 │ No tap for 15 s → the tuner decides by itself        │
 │                                                      │
 │ ☞ WRITE DOWN the green numbers on the DONE screen    │
@@ -42,13 +40,11 @@
 │ Clear 4×4 foot area (robot spins in place)           │
 │                                                      │
 │ Observation Buttons: (Same as Step 2)                │
-│ [TOO FAR]  → raise kD (lower kP if it persists)      │
-│ [SHORT]    → raise kP                                │
-│ [WOBBLES]  → lower kP, raise kD                      │
-│ [SLOW]     → raise kP, lower kD                      │
-│ [JERKY]    → lower kP, raise kD                      │
-│ [GOOD]     → done, keep these values ✓               │
-│ [EXIT]     → stop, put the old values back           │
+│ [OVERSHOOT]   → raise kD (lower kP if it persists)   │
+│ [UNDERSHOOT]  → raise kP                             │
+│ [OSCILLATES]  → lower kP, raise kD                   │
+│ [LOOKS GOOD]  → done, keep these values ✓            │
+│ [EXIT]        → stop, put the old values back        │
 │ No tap for 15 s → the tuner decides by itself        │
 │                                                      │
 │ ☞ WRITE DOWN the green numbers on the DONE screen    │
@@ -142,7 +138,7 @@ Pass? □ YES (use in code)  □ NO (re-tune Steps 2-3)
 | Odom looks wrong | Menu → "PUSH" (see PUSH_CHECK.md) |
 | Need to stop a test | Tap SKIP, or X on the controller |
 | Lateral tuning won't converge | Check wheel traction; reduce starting kP |
-| Tuning oscillates | Tap WOBBLES (lowers kP, raises kD) |
+| Tuning oscillates | Tap OSCILLATES (lowers kP, raises kD) |
 | Combined test: high pos error | Increase lateral kP |
 | Combined test: high angle error | Increase angular kP |
 | Right turns worse than left | Check for mechanical asymmetry |
