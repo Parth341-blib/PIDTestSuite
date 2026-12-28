@@ -10,8 +10,8 @@
 // Everything on the brain screen follows a few rules, so that it can be read at a glance
 // while the robot moves:
 //   - one big number or word per screen, and only the words needed to act on it
-//   - color means something: green = go or good, red = stop or bad, amber = you need to do
-//     something, blue = the robot's own suggestion, gray = everything else
+//   - no small print: MEDIUM is the smallest text
+//   - plain solid buttons, and numbers in green for good, red for bad
 //   - READY is always bottom right, SKIP is always bottom left
 // Details that nobody can read on a moving robot go to the SD card log instead.
 constexpr int SCREEN_W = 480;  // y = 0 is just below the VEX status bar
@@ -19,12 +19,11 @@ constexpr int SCREEN_H = 240;
 
 constexpr uint32_t UI_BLACK = 0x000000;
 constexpr uint32_t UI_WHITE = 0xFFFFFF;
-constexpr uint32_t UI_GRAY  = 0x9AA5B4;  // labels
-constexpr uint32_t UI_CARD  = 0x222A35;  // buttons and boxes
-constexpr uint32_t UI_GREEN = 0x35C46A;
-constexpr uint32_t UI_RED   = 0xF0484D;
-constexpr uint32_t UI_AMBER = 0xFFB224;
-constexpr uint32_t UI_BLUE  = 0x4C9DFF;
+constexpr uint32_t UI_GRAY   = 0x888888;
+constexpr uint32_t UI_GREEN  = 0x44CC44;
+constexpr uint32_t UI_RED    = 0xFF4444;
+constexpr uint32_t UI_ORANGE = 0xFF8800;
+constexpr uint32_t UI_BLUE   = 0x4488FF;
 
 #define UI_DEG "\x7F"  // the font draws this as a degree sign
 
@@ -40,8 +39,6 @@ struct UIButton {
     int16_t x0, y0, x1, y1;
     uint32_t color;
     const char* label;
-    UIIcon icon = ICON_NONE;       // drawn above the label
-    uint32_t iconColor = UI_WHITE;
 };
 
 // ─── DRAWING ──────────────────────────────────────────────────────
@@ -72,7 +69,7 @@ struct UICanvas {
         for (int i = 0; i < 4; i++) shades[i] = uiBlend(fore, back, i);
         std::fill(pixels(), pixels() + std::max(0, this->w * this->h), back);
     }
-    // Copy a letter or icon from UI_PIXELS to (px, py) inside the box
+    // Copy a letter from UI_PIXELS to (px, py) inside the box
     void stamp(int start, int iw, int ih, int px, int py) {
         int wordsPerRow = (iw + 15) / 16;
         for (int row = 0; row < ih; row++) {
@@ -125,7 +122,6 @@ inline void uiText(const UIFont& font, int x, int y, int w, UIAlign align, uint3
     const UIFont* fit = &font;
     if (fit == &UI_HUGE && uiTextWidth(*fit, text) > w) fit = &UI_LARGE;
     if (fit == &UI_LARGE && uiTextWidth(*fit, text) > w) fit = &UI_MEDIUM;
-    if (fit == &UI_MEDIUM && uiTextWidth(*fit, text) > w) fit = &UI_SMALL;
 
     int height = uiTextHeight(font);
     int width = uiTextWidth(*fit, text);
@@ -141,149 +137,122 @@ inline void uiText(const UIFont& font, int x, int y, int w, UIAlign align, uint3
     UI_TEXT_DRAWN(x, y, w, height, x + start, width, back, text);
 }
 
-// size is UI_ICON_SMALL, UI_ICON_MEDIUM or UI_ICON_LARGE
-inline void uiIcon(UIIcon icon, int size, int x, int y, uint32_t color, uint32_t back) {
-    if (icon == ICON_NONE) return;
-    const uint16_t* starts = size == UI_ICON_SMALL ? UI_ICONS_SMALL : size == UI_ICON_MEDIUM ? UI_ICONS_MEDIUM : UI_ICONS_LARGE;
-    UICanvas canvas(x, y, size, size, color, back);
-    canvas.stamp(starts[icon], size, size, 0, 0);
-    canvas.show();
-}
-
 inline void uiFill(int x0, int y0, int x1, int y1, uint32_t color) {
     pros::screen::set_pen(color);
     pros::screen::fill_rect(x0, y0, x1, y1);
 }
 
-// Filled box with round corners. back is the color around it.
-inline void uiBox(int x0, int y0, int x1, int y1, uint32_t color, uint32_t back = UI_BLACK, int radius = 8) {
-    uiFill(x0, y0, x1, y1, color);
-    for (int corner = 0; corner < 4; corner++) {
-        bool right = corner & 1, bottom = corner & 2;
-        UICanvas canvas(right ? x1 - radius + 1 : x0, bottom ? y1 - radius + 1 : y0, radius, radius, color, back);
-        for (int row = 0; row < radius; row++) {
-            for (int col = 0; col < radius; col++) {
-                float dx = right ? col + 0.5f : radius - col - 0.5f;
-                float dy = bottom ? row + 0.5f : radius - row - 0.5f;
-                float inside = radius - std::sqrt(dx * dx + dy * dy) + 0.5f;
-                int level = inside <= 0 ? 0 : inside >= 1 ? 3 : (int)(inside * 3 + 0.5f);
-                UICanvas::pixels()[row * canvas.w + col] = canvas.shades[level];
-            }
-        }
-        canvas.show();
-    }
+// Frame of a box; only the lines are drawn
+inline void uiFrame(int x0, int y0, int x1, int y1, int width, uint32_t color) {
+    uiFill(x0, y0, x1, y0 + width - 1, color);
+    uiFill(x0, y1 - width + 1, x1, y1, color);
+    uiFill(x0, y0 + width, x0 + width - 1, y1 - width, color);
+    uiFill(x1 - width + 1, y0 + width, x1, y1 - width, color);
 }
 
-// ─── PARTS OF A SCREEN ────────────────────────────────────────────
-
-// Start a new screen with a small title and, on the right, an optional short note.
-inline void uiScreen(const char* title, const char* note = "") {
+// Start a new screen with its title. An orange title is something the person has to do.
+inline void uiScreen(const char* title, uint32_t color = UI_GREEN) {
     pros::screen::set_eraser(UI_BLACK);
     pros::screen::erase();
-    uiText(UI_SMALL, 10, 6, 230, UIAlign::LEFT, UI_GRAY, UI_BLACK, "%s", title);
-    if (*note) uiText(UI_SMALL, 244, 6, 226, UIAlign::RIGHT, UI_GRAY, UI_BLACK, "%s", note);
+    uiText(UI_MEDIUM, 10, 4, 460, UIAlign::LEFT, color, UI_BLACK, "=== %s ===", title);
 }
 
 // One dot per step: done dots are green or red, the current one is white.
 // results[i] is 1 for good, 0 for bad and -1 for skipped or not run. current is -1 if none runs.
 inline void uiDots(int count, int current, const int* results) {
-    const int GAP = count > 7 ? 16 : 20;
+    constexpr int GAP = 16;
     for (int i = 0; i < count; i++) {
-        int x = SCREEN_W / 2 - (count - 1) * GAP / 2 + i * GAP;
-        pros::screen::set_pen(i == current ? UI_WHITE : results[i] < 0 ? 0x3A4452
+        int x = 463 - (count - 1 - i) * GAP;
+        pros::screen::set_pen(i == current ? UI_WHITE : results[i] < 0 ? 0x555555
                               : results[i] ? UI_GREEN : UI_RED);
-        pros::screen::fill_circle(x, 16, i == current ? 7 : 5);
+        pros::screen::fill_circle(x, 20, i == current ? 7 : 5);
     }
 }
 
 // Horizontal progress bar
 inline void drawProgressBar(int x, int y, int w, int h, int pct, uint32_t color) {
     int filled = w * std::max(0, std::min(100, pct)) / 100;
-    if (filled < w) uiFill(x + filled, y, x + w - 1, y + h - 1, UI_CARD);
+    if (filled < w) uiFill(x + filled, y, x + w - 1, y + h - 1, 0x333333);
     if (filled > 0) uiFill(x, y, x + filled - 1, y + h - 1, color);
 }
 
-// A box with a small gray label and one value, such as kP and 4.50
+// A frame with a name and its value, such as kP and 4.50
 inline void uiValueBox(int x0, int y0, int x1, int y1, const char* label, const char* value,
                        uint32_t color = UI_WHITE, bool selected = false) {
-    if (selected) uiBox(x0, y0, x1, y1, UI_WHITE);
-    uiBox(x0 + (selected ? 3 : 0), y0 + (selected ? 3 : 0), x1 - (selected ? 3 : 0), y1 - (selected ? 3 : 0),
-          UI_CARD, selected ? UI_WHITE : UI_BLACK, selected ? 6 : 8);
-    uiText(UI_SMALL, x0 + 12, y0 + 7, x1 - x0 - 23, UIAlign::LEFT, UI_GRAY, UI_CARD, "%s", label);
-    int height = uiTextHeight(UI_LARGE);
-    int y = std::max(y0 + 7 + uiTextHeight(UI_SMALL), y0 + 27 + (y1 - y0 - 30 - height) / 2);
-    uiText(UI_LARGE, x0 + 10, y, x1 - x0 - 19, UIAlign::CENTER, color, UI_CARD, "%s", value);
+    uiFrame(x0, y0, x1, y1, selected ? 5 : 2, selected ? UI_WHITE : UI_GRAY);
+    uiText(UI_MEDIUM, x0 + 6, y0 + 8, x1 - x0 - 11, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%s", label);
+    int top = y0 + 8 + uiTextHeight(UI_MEDIUM);
+    int y = top + (y1 - 6 - top - uiTextHeight(UI_LARGE)) / 2;
+    uiText(UI_LARGE, x0 + 6, y, x1 - x0 - 11, UIAlign::CENTER, color, UI_BLACK, "%s", value);
 }
 
-// The kP and kD boxes that every tuning screen uses
-inline void uiGains(int y0, int y1, double kP, double kD, uint32_t kPColor = UI_WHITE, uint32_t kDColor = UI_WHITE) {
-    char value[16];
-    snprintf(value, sizeof(value), "%.2f", kP);
-    uiValueBox(10, y0, 235, y1, "kP", value, kPColor);
-    snprintf(value, sizeof(value), "%.2f", kD);
-    uiValueBox(245, y0, 470, y1, "kD", value, kDColor);
+// The kP and kD boxes. A change since the last round is shown next to the name.
+inline void uiGains(int y0, int y1, double kP, double kD, uint32_t color, double changeP = 0, double changeD = 0) {
+    const char* names[2] = {"kP", "kD"};
+    const double values[2] = {kP, kD}, changes[2] = {changeP, changeD};
+    for (int i = 0; i < 2; i++) {
+        char label[24], value[16];
+        if (std::fabs(changes[i]) < 0.005) snprintf(label, sizeof(label), "%s", names[i]);
+        else snprintf(label, sizeof(label), "%s  %+.2f", names[i], changes[i]);
+        snprintf(value, sizeof(value), "%.2f", values[i]);
+        uiValueBox(i ? 245 : 10, y0, i ? 470 : 235, y1, label, value, color);
+    }
 }
 
 // One status row at the bottom of the screen while driving. It leaves the rest of the
 // screen alone, so the final PID values from the tuning menu stay readable.
 inline void drawDriveStatus(double x, double y, double theta, double leftInches) {
-    uiText(UI_SMALL, 10, 214, 115, UIAlign::LEFT, UI_GRAY, UI_BLACK, "X %.1f", x);
-    uiText(UI_SMALL, 125, 214, 115, UIAlign::LEFT, UI_GRAY, UI_BLACK, "Y %.1f", y);
-    uiText(UI_SMALL, 240, 214, 115, UIAlign::LEFT, UI_GRAY, UI_BLACK, "T %.0f" UI_DEG, theta);
-    uiText(UI_SMALL, 355, 214, 115, UIAlign::RIGHT, UI_GRAY, UI_BLACK, "Left %.0f\"", leftInches);
+    uiText(UI_MEDIUM, 10, 206, 115, UIAlign::LEFT, UI_WHITE, UI_BLACK, "X %.1f", x);
+    uiText(UI_MEDIUM, 125, 206, 115, UIAlign::LEFT, UI_WHITE, UI_BLACK, "Y %.1f", y);
+    uiText(UI_MEDIUM, 240, 206, 115, UIAlign::LEFT, UI_WHITE, UI_BLACK, "T %.0f" UI_DEG, theta);
+    uiText(UI_MEDIUM, 355, 206, 115, UIAlign::RIGHT, UI_WHITE, UI_BLACK, "Left %.0f\"", leftInches);
 }
 
 // ─── BUTTONS ──────────────────────────────────────────────────────
 
-// Draw a button. The one the controller has selected gets a white border.
+// Draw a button. The one the controller has selected gets a white frame.
 inline void drawButton(const UIButton& b, bool selected = false) {
-    if (selected) uiBox(b.x0, b.y0, b.x1, b.y1, UI_WHITE);
-    int edge = selected ? 3 : 0;
-    uiBox(b.x0 + edge, b.y0 + edge, b.x1 - edge, b.y1 - edge, b.color, selected ? UI_WHITE : UI_BLACK, 8 - edge);
+    uiFill(b.x0, b.y0, b.x1, b.y1, b.color);
 
     // Black text on light buttons, white on dark ones
     int red = (b.color >> 16) & 0xFF, green = (b.color >> 8) & 0xFF, blue = b.color & 0xFF;
     uint32_t ink = red * 299 + green * 587 + blue * 114 > 110000 ? UI_BLACK : UI_WHITE;
-
-    // MEDIUM if the word fits, else SMALL
-    int room = b.x1 - b.x0 - 13;
-    const UIFont& font = uiTextWidth(UI_MEDIUM, b.label) <= room && b.y1 - b.y0 >= 38 ? UI_MEDIUM : UI_SMALL;
-    int textH = uiTextHeight(font);
-    int y = (b.y0 + b.y1 + 1 - textH) / 2;
-    if (b.icon != ICON_NONE) {
-        int top = (b.y0 + b.y1 + 1 - UI_ICON_MEDIUM - textH) / 2;
-        uiIcon(b.icon, UI_ICON_MEDIUM, (b.x0 + b.x1 + 1 - UI_ICON_MEDIUM) / 2, top, b.iconColor, b.color);
-        y = top + UI_ICON_MEDIUM + 2;
+    int y = (b.y0 + b.y1 + 1 - uiTextHeight(UI_MEDIUM)) / 2 + 1;
+    uiText(UI_MEDIUM, b.x0 + 6, y, b.x1 - b.x0 - 11, UIAlign::CENTER, ink, b.color, "%s", b.label);
+    if (selected) {
+        uiFrame(b.x0, b.y0, b.x1, b.y1, 4, UI_WHITE);
+        uiFrame(b.x0 + 4, b.y0 + 4, b.x1 - 4, b.y1 - 4, 2, UI_BLACK);
     }
-    uiText(font, b.x0 + 7, y, room, UIAlign::CENTER, ink, b.color, "%s", b.label);
 }
 
 // Same place on every screen, and at opposite ends so they are not mixed up
-inline const UIButton READY_BUTTON = {330, 184, 470, 232, UI_GREEN, "READY"};
-inline const UIButton SKIP_BUTTON  = { 10, 184, 150, 232, UI_CARD, "SKIP"};
+inline const UIButton READY_BUTTON = {310, 184, 470, 232, UI_GREEN, "READY"};
+inline const UIButton SKIP_BUTTON  = { 10, 184, 170, 232, UI_GRAY, "SKIP"};
 
-// Seconds left before the robot starts by itself, shown between SKIP and READY.
-// Shows nothing if it waits for a person (0).
-inline void drawAutoStart(int seconds) {
-    if (seconds > 0) uiText(UI_SMALL, 160, 200, 160, UIAlign::CENTER, UI_GRAY, UI_BLACK, "auto %d s", seconds);
+// A button in READY's place that also counts down the seconds until it presses itself.
+// Shows no number if it waits for a person (0).
+inline void drawCountdownButton(const char* label, int seconds) {
+    char text[16];
+    if (seconds > 0) snprintf(text, sizeof(text), "%s %d", label, seconds);
+    else snprintf(text, sizeof(text), "%s", label);
+    UIButton b = READY_BUTTON;
+    b.label = text;
+    drawButton(b);
 }
 
-// Screen before a tool or a test starts: what to do, in one line, next to a big icon
-inline void uiPrepare(const char* title, UIIcon icon, uint32_t color, const char* todo, const char* detail) {
+// Screen before a tool or a test starts: only what the person has to do
+inline void uiPrepare(const char* title, const char* todo, uint32_t color = UI_WHITE) {
     uiScreen(title);
-    uiIcon(icon, UI_ICON_LARGE, 24, 62, color, UI_BLACK);
-    uiText(UI_LARGE, 126, 58, 346, UIAlign::LEFT, UI_WHITE, UI_BLACK, "%s", todo);
-    uiText(UI_SMALL, 128, 122, 344, UIAlign::LEFT, UI_GRAY, UI_BLACK, "%s", detail);
+    uiText(UI_LARGE, 10, 84, 460, UIAlign::CENTER, color, UI_BLACK, "%s", todo);
 }
 
 // While the robot moves: which step this is, and one big value to compare it with
-inline void uiMoving(const char* title, const char* note, int count, int current, const int* results,
+inline void uiMoving(const char* title, int count, int current, const int* results,
                      const char* value, const char* detail = "") {
-    uiScreen(title, note);
+    uiScreen(title);
     uiDots(count, current, results);
-    uiText(UI_HUGE, 10, *detail ? 34 : 46, 460, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%s", value);
-    if (*detail) uiText(UI_MEDIUM, 10, 138, 460, UIAlign::CENTER, UI_GRAY, UI_BLACK, "%s", detail);
-    uiText(UI_SMALL, 330, 200, 140, UIAlign::RIGHT, UI_AMBER, UI_BLACK, "hands off");
+    uiText(UI_HUGE, 10, *detail ? 50 : 66, 460, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%s", value);
+    if (*detail) uiText(UI_MEDIUM, 10, 140, 460, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%s", detail);
 }
 
 // ─── WHAT WENT WRONG IN A ROUND ───────────────────────────────────
@@ -293,92 +262,63 @@ inline const char* const VERDICT_WORDS[VERDICT_COUNT] = {
     "OVERSHOOT", "UNDERSHOOT", "OSCILLATES", "LOOKS GOOD", "EXIT"
 };
 inline const UIButton VERDICT_BUTTONS[VERDICT_COUNT] = {
-    { 10, 128, 235, 176, UI_CARD, VERDICT_WORDS[OVERSHOOT]},
-    {245, 128, 470, 176, UI_CARD, VERDICT_WORDS[UNDERSHOOT]},
-    { 10, 184, 186, 232, UI_CARD, VERDICT_WORDS[OSCILLATES]},
-    {195, 184, 377, 232, UI_CARD, VERDICT_WORDS[LOOKS_GOOD]},
-    {386, 184, 470, 232, UI_CARD, VERDICT_WORDS[EXIT_TUNER]},
+    { 10, 128, 235, 176, UI_RED, VERDICT_WORDS[OVERSHOOT]},
+    {245, 128, 470, 176, UI_BLUE, VERDICT_WORDS[UNDERSHOOT]},
+    { 10, 184, 186, 232, UI_ORANGE, VERDICT_WORDS[OSCILLATES]},
+    {195, 184, 377, 232, UI_GREEN, VERDICT_WORDS[LOOKS_GOOD]},
+    {386, 184, 470, 232, UI_GRAY, VERDICT_WORDS[EXIT_TUNER]},
 };
 inline constexpr int VERDICT_COLUMNS[2] = {2, 3};  // buttons in each row
 
 // Result of one move: the error on the left, what is next on the right
-inline void uiStepResult(const char* error, const char* verdict, bool good, UIIcon nextIcon, const char* next) {
+inline void uiStepResult(const char* error, const char* verdict, bool good, const char* next) {
     uint32_t color = good ? UI_GREEN : UI_RED;
-    uiText(UI_HUGE, 10, 38, 280, UIAlign::CENTER, color, UI_BLACK, "%s", error);
+    uiText(UI_HUGE, 10, 50, 290, UIAlign::CENTER, color, UI_BLACK, "%s", error);
     // A small error with something else wrong, such as a wobble on the way, is a warning
-    if (good && strcmp(verdict, VERDICT_WORDS[LOOKS_GOOD]) != 0) color = UI_AMBER;
-    uiText(UI_MEDIUM, 10, 134, 280, UIAlign::CENTER, color, UI_BLACK, "%s", verdict);
+    if (good && strcmp(verdict, VERDICT_WORDS[LOOKS_GOOD]) != 0) color = UI_ORANGE;
+    uiText(UI_MEDIUM, 10, 140, 290, UIAlign::CENTER, color, UI_BLACK, "%s", verdict);
     if (!next) return;
-    uiBox(300, 42, 470, 172, UI_CARD);
-    uiText(UI_SMALL, 312, 49, 146, UIAlign::LEFT, UI_GRAY, UI_CARD, "NEXT");
-    uiIcon(nextIcon, UI_ICON_MEDIUM, 365, 72, UI_BLUE, UI_CARD);
-    uiText(UI_MEDIUM, 306, 122, 158, UIAlign::CENTER, UI_WHITE, UI_CARD, "%s", next);
+    uiText(UI_MEDIUM, 310, 66, 160, UIAlign::CENTER, UI_WHITE, UI_BLACK, "NEXT");
+    uiText(UI_LARGE, 310, 100, 160, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%s", next);
 }
 
-// The tuner's own pick is blue (green for LOOKS GOOD). The white border is what A selects.
-inline void drawVerdictButton(int index, int suggested, int selected) {
-    UIButton b = VERDICT_BUTTONS[index];
-    if (index == suggested) b.color = index == LOOKS_GOOD ? UI_GREEN : UI_BLUE;
-    drawButton(b, index == selected);
-}
-
-// Round result: average error, and whether it got better than the round before
-inline void uiRoundResult(int round, int maxRounds, double error, double previous, const char* unit, bool good) {
+// Round result: the average error and the tuner's own pick, which it takes when the seconds run out
+inline void uiRoundResult(int round, int maxRounds, double error, const char* unit, bool good) {
     char title[24];
     snprintf(title, sizeof(title), "ROUND %d OF %d", round, maxRounds);
     uiScreen(title);
-    char value[16];
-    snprintf(value, sizeof(value), "%.1f%s", error, unit);
-    uiText(UI_LARGE, 10, 38, 150, UIAlign::LEFT, good ? UI_GREEN : UI_RED, UI_BLACK, "%s", value);
-    uiText(UI_SMALL, 12, 94, 148, UIAlign::LEFT, UI_GRAY, UI_BLACK, "average error");
-    if (previous >= 0 && std::fabs(error - previous) >= 0.05) {
-        bool better = error < previous;
-        uiIcon(better ? ICON_DOWN : ICON_UP, UI_ICON_SMALL, 170, 55, better ? UI_GREEN : UI_RED, UI_BLACK);
-    }
+    uiText(UI_LARGE, 10, 56, 170, UIAlign::LEFT, good ? UI_GREEN : UI_RED, UI_BLACK, "%.1f%s", error, unit);
 }
 inline void uiRoundCountdown(const char* pick, int seconds) {
-    uiText(UI_MEDIUM, 200, 46, 270, UIAlign::RIGHT, UI_WHITE, UI_BLACK, "%s?", pick);
-    uiText(UI_SMALL, 200, 94, 270, UIAlign::RIGHT, UI_GRAY, UI_BLACK, "auto %d s", seconds);
+    uiText(UI_MEDIUM, 190, 64, 280, UIAlign::RIGHT, UI_WHITE, UI_BLACK, "%s? %d", pick, seconds);
 }
 
-// Between rounds: put the robot back, and see which way the gains moved
-inline void uiNextRound(int round, double kP, double kD, double oldKP, double oldKD) {
-    char title[24];
-    snprintf(title, sizeof(title), "ROUND %d NEXT", round);
-    uiScreen(title);
-    uiIcon(ICON_TAPE, UI_ICON_SMALL, 262, 8, UI_AMBER, UI_BLACK);
-    uiText(UI_SMALL, 286, 6, 184, UIAlign::RIGHT, UI_AMBER, UI_BLACK, "Put robot on tape");
-    uiGains(42, 170, kP, kD);
-    const double changes[2] = {kP - oldKP, kD - oldKD};
-    for (int i = 0; i < 2; i++) {
-        if (std::fabs(changes[i]) < 0.005) continue;
-        uiIcon(changes[i] > 0 ? ICON_UP : ICON_DOWN, UI_ICON_SMALL, i ? 440 : 205, 52, UI_BLUE, UI_CARD);
-    }
+// Between rounds: put the robot back, and see the new gains
+inline void uiNextRound(double kP, double kD, double oldKP, double oldKD) {
+    uiScreen("BACK ON TAPE", UI_ORANGE);
+    uiGains(46, 172, kP, kD, UI_WHITE, kP - oldKP, kD - oldKD);
 }
 
 // End of a tuner
-inline void uiTuningDone(const char* name, bool exited, double kP, double kD, double bestError, const char* unit) {
+inline void uiTuningDone(const char* name, bool exited, double kP, double kD) {
     char title[32];
     snprintf(title, sizeof(title), "%s %s", name, exited ? "NOT CHANGED" : "DONE");
-    char note[32] = "";
-    if (bestError >= 0) snprintf(note, sizeof(note), "best error %.1f%s", bestError, unit);
-    uiScreen(title, note);
-    uiGains(42, 164, kP, kD, exited ? UI_WHITE : UI_GREEN, exited ? UI_WHITE : UI_GREEN);
-    if (!exited) uiText(UI_SMALL, 10, 176, 460, UIAlign::CENTER, UI_AMBER, UI_BLACK, "Copy these into drive.cpp");
+    uiScreen(title);
+    uiGains(46, 172, kP, kD, exited ? UI_WHITE : UI_GREEN);
 }
 
 // ─── PID VALUE SCREEN ─────────────────────────────────────────────
 // Two boxes to edit, START, and RESET to undo the edits
-inline const UIButton VALUE_BOX_1  = { 10,  42, 235, 164, UI_CARD, ""};
-inline const UIButton VALUE_BOX_2  = {245,  42, 470, 164, UI_CARD, ""};
+inline const UIButton VALUE_BOX_1  = { 10,  46, 235, 172, UI_BLACK, ""};
+inline const UIButton VALUE_BOX_2  = {245,  46, 470, 172, UI_BLACK, ""};
 inline const UIButton START_BUTTON = {245, 184, 470, 232, UI_GREEN, "START"};
-inline const UIButton RESET_BUTTON = { 10, 184, 235, 232, UI_CARD, "RESET"};
+inline const UIButton RESET_BUTTON = { 10, 184, 235, 232, UI_GRAY, "RESET"};
 
 inline void drawValueScreen(const char* title, const char* label1, const char* value1,
                             const char* label2, const char* value2, int row, int col) {
-    uiScreen(title, "tap to edit");
-    uiValueBox(10, 42, 235, 164, label1, value1, UI_WHITE, row == 0 && col == 0);
-    uiValueBox(245, 42, 470, 164, label2, value2, UI_WHITE, row == 0 && col == 1);
+    uiScreen(title);
+    uiValueBox(10, 46, 235, 172, label1, value1, UI_WHITE, row == 0 && col == 0);
+    uiValueBox(245, 46, 470, 172, label2, value2, UI_WHITE, row == 0 && col == 1);
     drawButton(RESET_BUTTON, row == 1 && col == 0);
     drawButton(START_BUTTON, row == 1 && col == 1);
 }
@@ -436,9 +376,8 @@ inline void drainController() {
 
 // First screen of a tool: what to prepare, and a countdown to READY.
 // Returns false if the person went back with B.
-inline bool uiIntro(const char* title, UIIcon icon, const char* todo, const char* detail, int seconds) {
-    uiPrepare(title, icon, UI_BLUE, todo, detail);
-    drawButton(READY_BUTTON);
+inline bool uiIntro(const char* title, const char* todo, int seconds) {
+    uiPrepare(title, todo);
     drainTouch();
     controller.get_digital_new_press(DIGITAL_A);
     controller.get_digital_new_press(DIGITAL_B);
@@ -449,7 +388,7 @@ inline bool uiIntro(const char* title, UIIcon icon, const char* todo, const char
         int secLeft = seconds - (int)((pros::millis() - start) / 1000);
         if (secLeft <= 0) return true;
         if (secLeft != shownSec) {
-            drawAutoStart(secLeft);
+            drawCountdownButton("READY", secLeft);
             controller.print(1, 0, "A=Ready B=Back ");
             shownSec = secLeft;
         }
@@ -488,11 +427,11 @@ inline bool inputDecimal(const char* label, double minVal, double maxVal, double
     constexpr int COUNT = 6;
     const double steps[4] = {-0.5, -0.1, 0.1, 0.5};
     const UIButton buttons[COUNT] = {
-        { 10, 128, 118, 176, UI_CARD, "-0.5"},
-        {127, 128, 235, 176, UI_CARD, "-0.1"},
-        {245, 128, 353, 176, UI_CARD, "+0.1"},
-        {362, 128, 470, 176, UI_CARD, "+0.5"},
-        { 10, 184, 235, 232, UI_CARD, "CANCEL"},
+        { 10, 128, 118, 176, UI_ORANGE, "-0.5"},
+        {127, 128, 235, 176, UI_ORANGE, "-0.1"},
+        {245, 128, 353, 176, UI_BLUE, "+0.1"},
+        {362, 128, 470, 176, UI_BLUE, "+0.5"},
+        { 10, 184, 235, 232, UI_GRAY, "CANCEL"},
         {245, 184, 470, 232, UI_GREEN, "SAVE"},
     };
     const int columns[2] = {4, 2};
@@ -505,16 +444,14 @@ inline bool inputDecimal(const char* label, double minVal, double maxVal, double
     controller.get_digital_new_press(DIGITAL_A);
     controller.get_digital_new_press(DIGITAL_B);
 
-    char range[32];
-    snprintf(range, sizeof(range), "%g to %g", minVal, maxVal);
-    uiScreen(label, range);
+    uiScreen(label);
     int drawnSelection = -1;
     bool valueChanged = true;
 
     while (true) {
         int selection = row * 4 + col;
         if (valueChanged) {
-            uiText(UI_HUGE, 60, 34, 360, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%.2f", value);
+            uiText(UI_HUGE, 60, 40, 360, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%.2f", value);
             valueChanged = false;
         }
         if (selection != drawnSelection) {
@@ -599,7 +536,9 @@ inline bool uiValueScreen(const char* title, const char* label1, const char* lab
 // ─── ROBOT HEALTH CHECK ───────────────────────────────────────────────────
 // Battery and hottest motor, until B or a tap
 inline void robotHealthCheck() {
-    uiScreen("HEALTH", "tap to close");
+    const UIButton btnDone = {310, 184, 470, 232, UI_GREEN, "DONE"};  // any tap closes
+    uiScreen("HEALTH");
+    drawButton(btnDone);
     controller.print(0, 0, "Robot Health Check");
     controller.print(1, 0, "B = close");
     uint32_t lastRefreshTime = 0;
@@ -615,20 +554,19 @@ inline void robotHealthCheck() {
 
             bool goodBattery = percent >= 50 && volts >= 12.0;
             bool goodMotors = hottest <= 45.0;
-            uint32_t batteryColor = goodBattery ? UI_GREEN : percent < 30 ? UI_RED : UI_AMBER;
-            uint32_t motorColor = goodMotors ? UI_GREEN : hottest > 55.0 ? UI_RED : UI_AMBER;
+            uint32_t batteryColor = goodBattery ? UI_GREEN : percent < 30 ? UI_RED : UI_ORANGE;
+            uint32_t motorColor = goodMotors ? UI_GREEN : hottest > 55.0 ? UI_RED : UI_ORANGE;
 
             char value[16], label[32];
             snprintf(value, sizeof(value), "%d%%", percent);
-            snprintf(label, sizeof(label), "Battery  %.1f V", volts);
-            uiValueBox(10, 42, 235, 164, label, value, batteryColor);
+            snprintf(label, sizeof(label), "Battery %.1f V", volts);
+            uiValueBox(10, 46, 235, 172, label, value, batteryColor);
             snprintf(value, sizeof(value), "%.0f" UI_DEG, hottest);
-            uiValueBox(245, 42, 470, 164, "Hottest motor", value, motorColor);
+            uiValueBox(245, 46, 470, 172, "Hottest motor", value, motorColor);
 
             bool ready = goodBattery && goodMotors;
-            uiText(UI_MEDIUM, 10, 182, 460, UIAlign::CENTER, ready ? UI_GREEN : goodBattery ? motorColor : batteryColor,
-                   UI_BLACK, "%s", ready ? "GOOD TO GO" : goodMotors ? "CHARGE THE BATTERY"
-                                 : goodBattery ? "LET THE MOTORS COOL" : "CHARGE AND COOL DOWN");
+            uiText(UI_LARGE, 10, 183, 290, UIAlign::CENTER, ready ? UI_GREEN : UI_RED, UI_BLACK, "%s",
+                   ready ? "GOOD TO GO" : "NOT READY");
         }
 
         if (controller.get_digital_new_press(DIGITAL_B) ||

@@ -132,15 +132,13 @@ inline void logPushCheck(const PodMonitor& monitor) {
 
 // Runs the check until the operator taps DONE (or presses A or B).
 inline PodVerdict handPushCheck() {
-    UIButton btnRestart = { 10, 184, 150, 232, UI_CARD,  "RESTART"};
-    UIButton btnDone    = {330, 184, 470, 232, UI_GREEN, "DONE"};
+    UIButton btnRestart = { 10, 184, 170, 232, UI_GRAY,  "RESTART"};
+    UIButton btnDone    = {310, 184, 470, 232, UI_GREEN, "DONE"};
 
     LooseDrive loose;
     TapReader taps;
     PodMonitor monitor;
     double wheelIn = 0, podIn = 0;
-    double wheelZero = 0, podZero = 0;
-    bool needZero = true;
     int rumbledFaults = 0;
     uint32_t lastDraw = 0;
 
@@ -149,20 +147,14 @@ inline PodVerdict handPushCheck() {
     controller.get_digital_new_press(DIGITAL_B);
     controller.get_digital_new_press(DIGITAL_X);
 
-    uiScreen("PUSH", "motors are loose");
-    uiText(UI_SMALL, 10, 122, 80, UIAlign::LEFT, UI_GRAY, UI_BLACK, "Forward");
-    uiText(UI_SMALL, 10, 150, 80, UIAlign::LEFT, UI_GRAY, UI_BLACK, "Back");
+    uiScreen("PUSH CHECK");
+    uiText(UI_MEDIUM, 10, 120, 110, UIAlign::LEFT, UI_WHITE, UI_BLACK, "Forward");
+    uiText(UI_MEDIUM, 10, 150, 110, UIAlign::LEFT, UI_WHITE, UI_BLACK, "Back");
     drawButton(btnRestart);
     drawButton(btnDone);
 
     while (true) {
         samplePod(monitor, wheelIn, podIn);
-        if (needZero) {
-            wheelZero = wheelIn;
-            podZero = podIn;
-            needZero = false;
-        }
-
         if (monitor.faultCount() > rumbledFaults) {
             // The person is looking at the robot, so buzz the controller too.
             if (rumbledFaults == 0) controller.rumble("--");
@@ -179,18 +171,14 @@ inline PodVerdict handPushCheck() {
                                   ? monitor.firstFault() : status;
             uint32_t color = verdict == PodVerdict::FAIL ? UI_RED
                            : status == PodStatus::WAITING ? UI_WHITE : UI_GREEN;
-            uiText(UI_LARGE, 10, 30, 460, UIAlign::CENTER, color, UI_BLACK, "%s",
+            uiText(UI_LARGE, 10, 36, 460, UIAlign::CENTER, color, UI_BLACK, "%s",
                    verdict == PodVerdict::PASS ? "POD WORKS" : podStatusName(shown));
-            uiText(UI_SMALL, 10, 88, 460, UIAlign::CENTER, UI_GRAY, UI_BLACK, "%s",
+            uiText(UI_MEDIUM, 10, 85, 460, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%s",
                    verdict == PodVerdict::PASS ? "Good to tune" : podStatusHint(shown));
 
             // How much good travel there was each way, out of what is needed to pass
-            drawProgressBar(96, 126, 374, 14, (int)(monitor.forwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN), UI_GREEN);
-            drawProgressBar(96, 154, 374, 14, (int)(monitor.backwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN), UI_GREEN);
-
-            // Wheels and pod should show the same distance
-            uiText(UI_SMALL, 160, 186, 160, UIAlign::CENTER, UI_GRAY, UI_BLACK, "wheels %.1f\"", wheelIn - wheelZero);
-            uiText(UI_SMALL, 160, 210, 160, UIAlign::CENTER, UI_GRAY, UI_BLACK, "pod %.1f\"", podIn - podZero);
+            drawProgressBar(130, 127, 340, 16, (int)(monitor.forwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN), UI_GREEN);
+            drawProgressBar(130, 157, 340, 16, (int)(monitor.backwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN), UI_GREEN);
 
             controller.print(0, 0, "%-15s",
                 verdict == PodVerdict::PASS ? "POD OK   A=Done"
@@ -207,7 +195,6 @@ inline PodVerdict handPushCheck() {
             logPushCheck(monitor);
             monitor = PodMonitor();
             rumbledFaults = 0;
-            needZero = true;
         }
         if (done || (tap && TapReader::inside(btnDone, x, y))) break;
 
@@ -257,7 +244,6 @@ private:
 // Asks READY or SKIP before the robot drives. Returns true for SKIP.
 // With autoStartSec = 0 it waits for an answer, however long that takes.
 inline bool waitReadyOrSkip(int autoStartSec) {
-    drawButton(READY_BUTTON);
     drawButton(SKIP_BUTTON);
 
     controller.get_digital_new_press(DIGITAL_A);
@@ -272,7 +258,7 @@ inline bool waitReadyOrSkip(int autoStartSec) {
         if (autoStartSec == 0) secLeft = 0;
         if (secLeft != shownSec) {
             shownSec = secLeft;
-            drawAutoStart(secLeft);
+            drawCountdownButton("READY", secLeft);
             controller.print(1, 0, "A=Ready X=Skip ");
         }
 

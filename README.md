@@ -9,7 +9,7 @@ The tools are:
 3. **DRIVE** (lateral PID tuning): tunes driving straight
 4. **PATH** (combined validation): tests both sets of gains together
 5. **HEALTH**: battery and drive motor temperatures
-6. **PUSH** (push check): you push the robot by hand and it tells you if the odom pod has a build problem ([PUSH_CHECK.md](PUSH_CHECK.md))
+6. **PUSH CHECK**: you push the robot by hand and it tells you if the odom pod has a build problem ([PUSH_CHECK.md](PUSH_CHECK.md))
 
 > **Beta.** Known bugs are still being fixed. Check the gains it gives you before relying on them, and keep the area around the robot clear, because the tests drive it on its own.
 
@@ -68,7 +68,7 @@ This repository is a full PROS project for one robot. The suite itself is the he
 - `pros make` builds the project and `pros upload` puts it on the brain.
 - `pros make package` builds the zip for other teams.
 - `make -C tools/brain-preview live` shows the brain screens in your browser, so you can check a change without downloading to the robot. Every push also builds this as one HTML file, `brain-preview`, under that run in the Actions tab ([details](tools/brain-preview/README.md)).
-- `tools/brain-font/make_font.py` draws the letters and icons in `ui_font.h`. Run it (it needs Python and Pillow) only to change those.
+- `tools/brain-font/make_font.py` draws the letters in `ui_font.h`. Run it (it needs Python and Pillow) only to change those.
 - `g++ -std=c++17 -Iinclude tests/odom_health_test.cpp -o odom_health_test && ./odom_health_test` tests the push check logic on a computer.
 - To release, raise `SUITE_VERSION` in the makefile, commit, then push a matching tag such as `v0.1.0`. GitHub Actions builds the zip and adds it to Releases.
 

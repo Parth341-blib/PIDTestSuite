@@ -9,20 +9,20 @@ This document describes the comprehensive 4-step workflow for tuning and validat
 
 The screens use few words, so you can read them from a few steps away.
 
-- **Green** means good or go, **red** means bad or be careful, and **orange** means you have to do something.
-- **Blue** marks the tuner's suggestion.
-- **READY** (A) is always bottom right and **SKIP** (X) bottom left. "auto 10 s" between them means the robot starts by itself then.
+- Numbers are **green** when they are good and **red** when they are not.
+- An **orange title**, such as BACK ON TAPE, is something you have to do.
+- **READY** (A) is always bottom right and **SKIP** (X) bottom left. **READY 10** counts down: the robot starts by itself at 0. READY without a number waits for you.
 - The row of dots is one dot per move: green or red when done, white while it runs, gray if it was skipped or is still to come.
 
 Everything else the tools measure goes to the log files on the SD card.
 
 ## Before you start: Push Check
 
-If the odom pod is loose or unplugged, every result is wrong. Tap **"PUSH"** in the menu and push the robot by hand to test it. [PUSH_CHECK.md](PUSH_CHECK.md) explains the messages.
+If the odom pod is loose or unplugged, every result is wrong. Tap **"7. PUSH CHECK"** in the menu and push the robot by hand to test it. [PUSH_CHECK.md](PUSH_CHECK.md) explains the messages.
 
 The **SKIP** button (X) stops a test while the robot is moving, or skips it before it starts, and leaves it out of the results. PUSH_CHECK.md covers that too.
 
-**"5. HEALTH CHECK"** in the menu shows the battery and drive motor temperatures.
+**"5. HEALTH"** in the menu shows the battery and drive motor temperatures.
 
 ---
 
@@ -43,7 +43,7 @@ The **SKIP** button (X) stops a test while the robot is moving, or skips it befo
 ### How to run:
 1. Put a straight **tape line** on a flat floor. Test 5 needs it.
 2. Clear 6 feet ahead of the robot and room for it to spin.
-3. From the **Tuning Menu**, tap **"IMU"** and follow the screen.
+3. From the **Tuning Menu**, tap **"1. IMU"** and follow the screen.
 4. After each test you can run it again or go on. Results go to `/usd/imu_validation.csv`.
 
 **⚠️ Safety:** hold or lift the robot for test 2. Tests 2 and 5 wait until you tap **READY** or press A. The first test, test 3 and test 4 start by themselves after 60 seconds.
@@ -73,7 +73,7 @@ The **SKIP** button (X) stops a test while the robot is moving, or skips it befo
   - **Looks good**: Movement is smooth and accurate
 
 ### How to run:
-1. From the **Tuning Menu**, tap **"DRIVE"**
+1. From the **Tuning Menu**, tap **"3. DRIVE"**
 2. Clear at least **80 inches** straight ahead of the robot. The longest drive is 72", and it can overshoot
 3. Mark the starting spot with tape and point the robot straight ahead
 4. Check the starting kP and kD on the input screen, then start. The robot runs up to **10 rounds** of 8 drives. Put it back on the tape mark after each drive
@@ -91,16 +91,15 @@ The **SKIP** button (X) stops a test while the robot is moving, or skips it befo
 | **LOOKS GOOD** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
 | **EXIT** | You want to stop | Puts back the values you started with |
 
-The screen shows the round's average error, and the tuner's own reading as a colored button. A small arrow says if the error went down (green) or up (red) since the last round. If you don't tap anything for 15 seconds, the tuner uses its own reading of the round. Press X to accept that reading right away.
+The screen shows the round's average error and the tuner's own reading with a countdown, such as "OVERSHOOT? 15". If you don't tap anything for 15 seconds, the tuner uses that reading. Press X to accept that reading right away.
 
 If no round is accepted after 10 rounds, the tuner finishes on the best values it tested.
 
 ### Final values:
 When the test completes, you'll see:
 ```
-DRIVE DONE          best error X.X"
+=== DRIVE DONE ===
     kP X.XX         kD X.XX
-     Copy these into drive.cpp
 ```
 
 **📝 IMPORTANT: Write down the final kP and kD values!** The brain forgets them when the program stops.
@@ -134,7 +133,7 @@ These are only a guide, and your robot may need values outside them. This projec
   - **Looks good**: Rotation is smooth and accurate
 
 ### How to run:
-1. From the **Tuning Menu**, tap **"TURN"**
+1. From the **Tuning Menu**, tap **"2. TURN"**
 2. Clear a **4-foot square area** around the robot (it will rotate in place)
 3. Check the starting kP and kD on the input screen, then start. The robot runs up to **10 rounds** of 7 turns
 4. After each round, tap what you saw (same 5 buttons as lateral tuning)
@@ -151,7 +150,7 @@ These are only a guide, and your robot may need values outside them. This projec
 | **LOOKS GOOD** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
 | **EXIT** | You want to stop | Puts back the values you started with |
 
-The screen shows the round's average error, and the tuner's own reading as a colored button. A small arrow says if the error went down (green) or up (red) since the last round. If you don't tap anything for 15 seconds, the tuner uses its own reading of the round. Press X to accept that reading right away.
+The screen shows the round's average error and the tuner's own reading with a countdown, such as "OVERSHOOT? 15". If you don't tap anything for 15 seconds, the tuner uses that reading. Press X to accept that reading right away.
 
 If no round is accepted after 10 rounds, the tuner finishes on the best values it tested.
 
@@ -160,9 +159,8 @@ Angular tuning doesn't take kD below 15, or below the kD you started with if tha
 ### Final values:
 When the test completes, you'll see:
 ```
-TURN DONE           best error X.X°
+=== TURN DONE ===
     kP X.XX         kD X.XX
-     Copy these into drive.cpp
 ```
 
 **📝 IMPORTANT: Write down the final kP and kD values!** The brain forgets them when the program stops.
@@ -206,10 +204,10 @@ These are only a guide, and your robot may need values outside them.
 2. Have your **Angular PID values** from Step 3
 
 #### 🚀 Starting the test:
-1. From the **Tuning Menu**, tap **"PATH"**
+1. From the **Tuning Menu**, tap **"4. PATH"**
 2. A screen shows the PID values in use now. If you tuned since the program started, these are already your tuned values:
    ```
-   PATH VALUES              tap to edit
+   === PATH VALUES ===
    [ Drive kP / kD ]  [ Turn kP / kD ]
    [   3.5 / 10.2  ]  [  3.8 / 14.5  ]
    [     RESET     ]  [    START     ]
@@ -226,8 +224,7 @@ These are only a guide, and your robot may need values outside them.
 #### 🤖 During the test:
 1. The robot runs tests 1-7, and tries a turn up to 3 more times if it ends more than 1.5° off
 2. Between tests, you'll see:
-   - The position error of the last test (in inches)
-   - A picture of the next path from above. The blue dot is where the robot starts, facing up
+   - A picture of the next path from above. The small robot shows where to put yours, facing up
    - The clear floor it needs, and on which side
 3. Pick up the robot, place it at the NEW starting position, tap **READY**
 4. While the robot drives, each finished side of the path turns green (within 1 inch) or red
@@ -248,12 +245,11 @@ These are only a guide, and your robot may need values outside them.
 #### 📊 Final results:
 The test displays:
 ```
-PATH  7 OF 7 RUN
-Average position error 1.2"    Average turn error 2.1°
-0.8  0.9  1.1  1.0  2.5  1.2  0.9    (one box per test)
+=== PATH 7/7 RUN ===
+Position error 1.2"    Turn error 2.1°
 ```
 
-The details go to `/usd/combined_pid_val.csv`:
+Both are averages. The errors of each test and more details go to `/usd/combined_pid_val.csv`:
 - Turn bias (left vs right turns)
 - Distance dependency (24" vs 48" tests)
 - Closed-loop accuracy (squares returning to origin)

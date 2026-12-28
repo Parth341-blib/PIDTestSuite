@@ -6,7 +6,7 @@
 ┌──────────────────────────────────────────────────────┐
 │ Step 1: IMU Validation                               │
 ├──────────────────────────────────────────────────────┤
-│ Menu → "IMU"                                         │
+│ Menu → "1. IMU"                                      │
 │ Lay a straight tape line on a flat floor (test 5)    │
 │ HOLD or LIFT the robot for test 2 (full speed!)      │
 │ 5 tests. Pass if the heading is off by less than:    │
@@ -18,7 +18,7 @@
 ┌──────────────────────────────────────────────────────┐
 │ Step 2: Lateral (Straight-Line) PID Tuning           │
 ├──────────────────────────────────────────────────────┤
-│ Menu → "DRIVE"                                       │
+│ Menu → "3. DRIVE"                                    │
 │ Clear 80 inches straight ahead, mark start with tape │
 │                                                      │
 │ Observation Buttons:                                 │
@@ -36,7 +36,7 @@
 ┌──────────────────────────────────────────────────────┐
 │ Step 3: Angular (Rotation) PID Tuning                │
 ├──────────────────────────────────────────────────────┤
-│ Menu → "TURN"                                        │
+│ Menu → "2. TURN"                                     │
 │ Clear 4×4 foot area (robot spins in place)           │
 │                                                      │
 │ Observation Buttons: (Same as Step 2)                │
@@ -54,7 +54,7 @@
 ┌──────────────────────────────────────────────────────┐
 │ Step 4: Combined Validation                          │
 ├──────────────────────────────────────────────────────┤
-│ Menu → "PATH"                                        │
+│ Menu → "4. PATH"                                     │
 │                                                      │
 │ SCREEN: "PATH VALUES"                                │
 │ Shows the values in use now. If you just tuned,      │
@@ -135,7 +135,7 @@ Pass? □ YES (use in code)  □ NO (re-tune Steps 2-3)
 | Problem | Solution |
 |---------|----------|
 | IMU validation fails | Restart with the robot level and still; check the IMU mount |
-| Odom looks wrong | Menu → "PUSH" (see PUSH_CHECK.md) |
+| Odom looks wrong | Menu → "7. PUSH CHECK" (see PUSH_CHECK.md) |
 | Need to stop a test | Tap SKIP, or X on the controller |
 | Lateral tuning won't converge | Check wheel traction; reduce starting kP |
 | Tuning oscillates | Tap OSCILLATES (lowers kP, raises kD) |

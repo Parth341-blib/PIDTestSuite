@@ -4,11 +4,27 @@
 #include "pidtestsuite/brain_ui.h"
 #include "pidtestsuite/push_check.h"
 
-// Draws the path a test drives, seen from above, with forward pointing up. The dot is where
-// the robot starts. legDone[i] is 1 for a leg that ended on target, 0 for one that did not
-// and -1 for one still to come; `current` is the leg being driven (-1 for none).
-inline void uiPath(const float corners[][2], int legs, const int* legDone, int current) {
-    constexpr int X = 20, Y = 48, W = 190, H = 118, HALF = 4;
+// The robot from above: a small box with a wheel on each corner. It drives along y, or
+// along x if `sideways`.
+inline void uiRobot(int x, int y, bool sideways) {
+    auto part = [&](int across, int along, int halfAcross, int halfAlong, uint32_t color) {
+        if (sideways) {
+            std::swap(across, along);
+            std::swap(halfAcross, halfAlong);
+        }
+        uiFill(x + across - halfAcross, y + along - halfAlong, x + across + halfAcross, y + along + halfAlong, color);
+    };
+    part(0, 0, 16, 16, UI_BLACK);
+    for (int side = -1; side <= 1; side += 2)
+        for (int end = -1; end <= 1; end += 2) part(side * 13, end * 10, 2, 5, UI_WHITE);
+    part(0, 0, 9, 15, UI_BLUE);
+}
+
+// Draws the path a test drives, seen from above, with forward pointing up, and the robot on
+// it. legDone[i] is 1 for a leg that ended on target, 0 for one that did not and -1 for one
+// still to come. The robot stands at the end of `driven` legs; `moving` means it drives the next one.
+inline void uiPath(const float corners[][2], int legs, const int* legDone, int driven, bool moving) {
+    constexpr int X = 28, Y = 60, W = 176, H = 100, HALF = 4;
     float left = 0, right = 0, top = 0;
     for (int i = 0; i <= legs; i++) {
         left = std::min(left, corners[i][0]);
@@ -20,18 +36,21 @@ inline void uiPath(const float corners[][2], int legs, const int* legDone, int c
     auto px = [&](int i) { return startX + (int)(corners[i][0] * scale); };
     auto py = [&](int i) { return Y + H - (int)(corners[i][1] * scale); };
 
+    uiFill(X - 16, Y - 16, X + W + 16, Y + H + 16, UI_BLACK);
     // Legs still to come first, so that finished ones are drawn over the shared corners
     for (int pass = 0; pass < 2; pass++) {
         for (int i = 0; i < legs; i++) {
-            bool plain = legDone[i] < 0 && i != current;
+            bool current = moving && i == driven;
+            bool plain = legDone[i] < 0 && !current;
             if (plain != (pass == 0)) continue;
-            uint32_t color = i == current ? UI_WHITE : plain ? 0x4A5666 : legDone[i] ? UI_GREEN : UI_RED;
+            uint32_t color = current ? UI_WHITE : plain ? 0x555555 : legDone[i] ? UI_GREEN : UI_RED;
             uiFill(std::min(px(i), px(i + 1)) - HALF, std::min(py(i), py(i + 1)) - HALF,
                    std::max(px(i), px(i + 1)) + HALF, std::max(py(i), py(i + 1)) + HALF, color);
         }
     }
-    pros::screen::set_pen(UI_BLUE);
-    pros::screen::fill_circle(px(0), py(0), 10);
+    // It faces along the leg it drives, or the one it has just driven
+    int leg = moving || driven == 0 ? driven : driven - 1;
+    uiRobot(px(driven), py(driven), py(leg) == py(leg + 1));
 }
 
 // Returns false if the person went back before anything ran.
@@ -223,16 +242,13 @@ inline bool combinedPIDValidation() {
     // Returns true for SKIP. After a hand push somebody is holding the robot,
     // so it never starts by itself then.
     auto promptNextTest = [&](int next, bool afterPush) -> bool {
-        char title[16], note[32] = "";
+        char title[16];
         snprintf(title, sizeof(title), "PATH %d/%d", next + 1, NUM_TESTS);
-        if (next > 0 && testCompleted[next - 1])
-            snprintf(note, sizeof(note), "last error %.1f\"", testPosErr[next - 1]);
         const int legDone[4] = {-1, -1, -1, -1};
-        uiScreen(title, note);
-        uiPath(tests[next].corners, tests[next].legs, legDone, -1);
-        uiText(UI_SMALL, 240, 48, 230, UIAlign::LEFT, UI_GRAY, UI_BLACK, "Clear floor");
-        uiText(UI_LARGE, 238, 72, 234, UIAlign::LEFT, UI_WHITE, UI_BLACK, "%s", tests[next].space);
-        uiText(UI_MEDIUM, 240, 124, 230, UIAlign::LEFT, UI_AMBER, UI_BLACK, "%s", tests[next].side);
+        uiScreen(title);
+        uiPath(tests[next].corners, tests[next].legs, legDone, 0, false);
+        uiText(UI_LARGE, 232, 72, 240, UIAlign::LEFT, UI_WHITE, UI_BLACK, "%s", tests[next].space);
+        uiText(UI_MEDIUM, 234, 122, 236, UIAlign::LEFT, UI_WHITE, UI_BLACK, "%s", tests[next].side);
 
         controller.print(0, 0, "Next:%s", tests[next].ctrlName);
         return waitReadyOrSkip(afterPush ? 0 : 30);
@@ -260,15 +276,13 @@ inline bool combinedPIDValidation() {
         char title[16];
         snprintf(title, sizeof(title), "PATH %d/%d", t + 1, NUM_TESTS);
         int legDone[4] = {-1, -1, -1, -1};
-        int leg = 0;  // leg being driven, or driven last
+        int leg = 0;  // legs driven so far
         uiScreen(title);
-        uiPath(tests[t].corners, tests[t].legs, legDone, 0);
-        uiText(UI_SMALL, 330, 200, 140, UIAlign::RIGHT, UI_AMBER, UI_BLACK, "hands off");
+        uiPath(tests[t].corners, tests[t].legs, legDone, 0, false);
 
         // The error of the last step, next to the path
-        auto showError = [&](double error, const char* unit, const char* label, bool good) {
-            uiText(UI_LARGE, 240, 60, 230, UIAlign::CENTER, good ? UI_GREEN : UI_RED, UI_BLACK, "%.1f%s", error, unit);
-            uiText(UI_SMALL, 240, 124, 230, UIAlign::CENTER, UI_GRAY, UI_BLACK, "%s", label);
+        auto showError = [&](double error, const char* unit, bool good) {
+            uiText(UI_LARGE, 240, 84, 230, UIAlign::CENTER, good ? UI_GREEN : UI_RED, UI_BLACK, "%.1f%s", error, unit);
         };
         controller.print(0, 0, "T%d/%d %s", t + 1, NUM_TESTS, tests[t].ctrlName);
         controller.print(1, 0, "X=Skip         ");
@@ -291,7 +305,7 @@ inline bool combinedPIDValidation() {
 
             // Warn if battery is low — results will be degraded
             if (battMv < LOW_BATTERY_MV) {
-                uiText(UI_SMALL, 244, 6, 226, UIAlign::RIGHT, UI_AMBER, UI_BLACK, "LOW BATTERY");
+                uiText(UI_MEDIUM, 270, 4, 200, UIAlign::RIGHT, UI_ORANGE, UI_BLACK, "LOW BATTERY");
                 controller.print(1, 0, "LOW BATT %dmV!", battMv);
                 char warnDetail[80];
                 snprintf(warnDetail, sizeof(warnDetail),
@@ -312,7 +326,7 @@ inline bool combinedPIDValidation() {
             if (skipButton.pressed()) return;
             stepNum++;
             totalMoves++;
-            uiPath(tests[t].corners, tests[t].legs, legDone, leg);
+            uiPath(tests[t].corners, tests[t].legs, legDone, leg, true);
             lemlib::MoveToPointParams params;
             params.forwards = forwards;
             params.maxSpeed = 127;
@@ -349,9 +363,9 @@ inline bool combinedPIDValidation() {
             logTrajectory(t, p.x, p.y);
 
             legDone[leg] = pe < 1.0;
-            uiPath(tests[t].corners, tests[t].legs, legDone, -1);
-            showError(pe, "\"", "position", legDone[leg]);
+            showError(pe, "\"", legDone[leg]);
             leg++;
+            uiPath(tests[t].corners, tests[t].legs, legDone, leg, false);
         };
 
         auto doTurn = [&](float heading, float expH, const char* turnDesc) {
@@ -412,7 +426,7 @@ inline bool combinedPIDValidation() {
                      turnDriftX, turnDriftY, 0, durMs, timedOut, detail);
             logTrajectory(t, p.x, p.y);
 
-            showError(ae, UI_DEG, "turn", ae < 2.0);
+            showError(ae, UI_DEG, ae < 2.0);
         };
 
         // Execute the test steps
@@ -496,9 +510,8 @@ inline bool combinedPIDValidation() {
             continue;
         }
 
-        // The robot has stopped, so take SKIP and the warning away
+        // The robot has stopped, so take SKIP away
         uiFill(SKIP_BUTTON.x0, SKIP_BUTTON.y0, SKIP_BUTTON.x1, SKIP_BUTTON.y1, UI_BLACK);
-        uiFill(330, 200, 469, 224, UI_BLACK);
 
         // Get final position for this test
         pros::delay(500);
@@ -537,7 +550,7 @@ inline bool combinedPIDValidation() {
                  finalP.x, finalP.y, finalP.theta, finalPE, finalAE,
                  finalXE, finalYE, 0, 0, false, summary);
 
-        showError(finalPE, "\"", "end position", finalPE < 2.0);
+        showError(finalPE, "\"", finalPE < 2.0);
 
         controller.print(0, 0, "T%d pe=%.1f ae=%.1f", t + 1, finalPE, finalAE);
 
@@ -723,28 +736,16 @@ inline bool combinedPIDValidation() {
     // ─── FINAL SUMMARY SCREEN ───────────────────────────────────────
     {
         char title[24], position[16] = "-", angle[16] = "-";
-        snprintf(title, sizeof(title), "PATH  %d OF %d RUN", completedCount, NUM_TESTS);
+        snprintf(title, sizeof(title), "PATH %d/%d RUN", completedCount, NUM_TESTS);
         uiScreen(title);
         if (completedCount > 0) {
             snprintf(position, sizeof(position), "%.1f\"", avgPosErr);
             snprintf(angle, sizeof(angle), "%.1f" UI_DEG, avgAngErr);
         }
-        uiValueBox(10, 38, 235, 140, "Average position error", position,
+        uiValueBox(10, 46, 235, 172, "Position error", position,
                    completedCount == 0 ? UI_GRAY : avgPosErr < 2.0 ? UI_GREEN : UI_RED);
-        uiValueBox(245, 38, 470, 140, "Average turn error", angle,
+        uiValueBox(245, 46, 470, 172, "Turn error", angle,
                    completedCount == 0 ? UI_GRAY : avgAngErr < 3.0 ? UI_GREEN : UI_RED);
-
-        // Position error of each path, in order
-        for (int i = 0; i < NUM_TESTS; i++) {
-            int x = 10 + i * 66;
-            uiBox(x, 150, x + 63, 198, UI_CARD);
-            if (testCompleted[i]) {
-                uiText(UI_MEDIUM, x + 4, 158, 56, UIAlign::CENTER, testPosErr[i] < 2.0 ? UI_GREEN : UI_RED, UI_CARD,
-                       "%.1f", testPosErr[i]);
-            } else {
-                uiText(UI_MEDIUM, x + 4, 158, 56, UIAlign::CENTER, UI_GRAY, UI_CARD, "-");
-            }
-        }
     }
 
     if (completedCount == 0) controller.print(0, 0, "All skipped    ");

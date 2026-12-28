@@ -311,14 +311,7 @@ inline bool guidedLateralPIDTuning() {
     // Between sub-tests: reposition, then READY or SKIP. Returns true for SKIP.
     // After a hand push somebody is holding the robot, so never auto-start then.
     auto promptNextTest = [&](int next, bool afterPush) -> bool {
-        char distance[16];
-        snprintf(distance, sizeof(distance), "%.0f\"%s", tests[next].distance, tests[next].includeReverse ? " + back" : "");
-        if (afterPush) {
-            uiPrepare("DRIVE", ICON_TAPE, UI_AMBER, "BACK ON TAPE", distance);
-        } else {
-            uiIcon(ICON_TAPE, UI_ICON_SMALL, 312, 8, UI_AMBER, UI_BLACK);
-            uiText(UI_SMALL, 335, 6, 135, UIAlign::RIGHT, UI_AMBER, UI_BLACK, "Back on tape");
-        }
+        if (afterPush) uiPrepare("DRIVE", "BACK ON TAPE", UI_ORANGE);
         controller.print(0, 0, "Next: %s", tests[next].desc);
         return waitReadyOrSkip(afterPush ? 0 : 30);
     };
@@ -354,11 +347,10 @@ inline bool guidedLateralPIDTuning() {
             }
 
             // Show which sub-test is running
-            char title[16], note[16], bigText[16];
+            char title[16], bigText[16];
             snprintf(title, sizeof(title), "DRIVE %d/%d", t + 1, NUM_TESTS);
-            snprintf(note, sizeof(note), "round %d", round);
             snprintf(bigText, sizeof(bigText), "%.0f\"", test.distance);
-            uiMoving(title, note, NUM_TESTS, t, results, bigText, test.includeReverse ? "and back" : "");
+            uiMoving(title, NUM_TESTS, t, results, bigText, test.includeReverse ? "AND BACK" : "");
             controller.print(0, 0, "R%d T%d/%d X=Skip", round, t + 1, NUM_TESTS);
             controller.print(1, 0, "%s", test.desc);
 
@@ -666,7 +658,8 @@ inline bool guidedLateralPIDTuning() {
 
             // Show sub-test result
             results[t] = fwdErr < 1.0;
-            uiScreen(title);
+            if (lastTest) uiScreen(title);
+            else uiScreen("BACK ON TAPE", UI_ORANGE);
             uiDots(NUM_TESTS, -1, results);
             snprintf(bigText, sizeof(bigText), "%.1f\"", fwdErr);
             char nextText[16] = "";
@@ -674,7 +667,7 @@ inline bool guidedLateralPIDTuning() {
                 snprintf(nextText, sizeof(nextText), "%.0f\"%s", tests[t + 1].distance, tests[t + 1].includeReverse ? " + back" : "");
             uiStepResult(bigText, vote != LOOKS_GOOD ? VERDICT_WORDS[vote]
                                   : lateralDrift > 2.5 ? "DRIFTED" : results[t] ? VERDICT_WORDS[vote] : "CLOSE", results[t],
-                         ICON_DRIVE, lastTest ? nullptr : nextText);
+                         lastTest ? nullptr : nextText);
             
             // Close trajectory file for this test
             closeTrajFile(t);
@@ -723,7 +716,7 @@ inline bool guidedLateralPIDTuning() {
 
     // ─── WHAT TO PREPARE, THEN THE VALUES TO START WITH ─────────────
     controller.print(0, 0, "Lateral PID Tune");
-    if (!uiIntro("DRIVE", ICON_DRIVE, "CLEAR 7 FEET", "Mark the start with tape", 60)) return false;
+    if (!uiIntro("DRIVE", "CLEAR 7 FEET", 60)) return false;
 
     bool start = uiValueScreen("DRIVE START VALUES", "kP", "kD",
         [&](int i, char* text, size_t size) { snprintf(text, size, "%.2f", i ? workingKD : workingKP); },
@@ -809,8 +802,7 @@ inline bool guidedLateralPIDTuning() {
             bestKDFound = workingKD;
         }
 
-        uiRoundResult(round, MAX_ROUNDS, roundAvgErr, round >= 2 ? avgErrHistory[round - 2] : -1,
-                      "\"", roundMaxErr < 1.0);
+        uiRoundResult(round, MAX_ROUNDS, roundAvgErr, "\"", roundMaxErr < 1.0);
 
         // ─── HYBRID CLASSIFICATION: Error-Magnitude Weighting + Distance Stratification ────
         // Use the new hybrid approach instead of simple majority voting
@@ -855,7 +847,7 @@ inline bool guidedLateralPIDTuning() {
                 if (screenDirty) {
                     const int selected = selectedRow * perRow + selectedCol;
                     for (int i = 0; i < VERDICT_COUNT; i++)
-                        if (drawnButton < 0 || i == selected || i == drawnButton) drawVerdictButton(i, autoChoice, selected);
+                        if (drawnButton < 0 || i == selected || i == drawnButton) drawButton(VERDICT_BUTTONS[i], i == selected);
                     drawnButton = selected;
                     screenDirty = false;
                 }
@@ -1434,7 +1426,7 @@ inline bool guidedLateralPIDTuning() {
         }
 
         if (!done) {
-            uiNextRound(round + 1, workingKP, workingKD, prevKP, prevKD);
+            uiNextRound(workingKP, workingKD, prevKP, prevKD);
             controller.print(0, 0, "kP%.2f kD%.2f", workingKP, workingKD);
 
             skipFirstTest = waitReadyOrSkip(60);
@@ -1622,7 +1614,7 @@ inline bool guidedLateralPIDTuning() {
     }
 
     // FINAL SCREEN
-    uiTuningDone("DRIVE", exited, workingKP, workingKD, bestRoundFound > 0 ? bestErrorFound : -1, "\"");
+    uiTuningDone("DRIVE", exited, workingKP, workingKD);
 
     controller.print(0, 0, "%s kP%.2f kD%.2f", exited ? "EXIT" : "DONE", workingKP, workingKD);
     controller.print(1, 0, exited ? "Values restored" : "Update drive.cpp!");

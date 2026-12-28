@@ -4,7 +4,7 @@ If the odom pod is loose, lifted or unplugged, every tuning result is wrong. Thi
 
 ## Run the check
 
-1. In the tuning menu, tap **PUSH**. The drive motors go loose.
+1. In the tuning menu, tap **7. PUSH CHECK**. The drive motors go loose.
 2. Push the robot forward about 1 to 2 ft, then back the same way. Keep all wheels on the floor and do not hit anything.
 3. Read the big words:
 
@@ -26,7 +26,7 @@ A problem stays on the screen even if the pod starts working again, because a po
 **SKIP** (X on the controller) shows while the robot drives or turns, and on the READY screens before it moves. It works in lateral tuning, angular tuning, IMU validation and combined validation. It stops the robot, leaves that run out of the results and opens the check above. Afterwards the robot waits for **READY** and never starts by itself.
 
 - **Tuning:** if more than half of a round is skipped, the tuner will not call the PID finished by itself. You can still pick **LOOKS GOOD**. If a whole round is skipped, it closes and keeps the PID you started with.
-- **IMU validation:** a skipped test shows as "skipped", not as a red cross. If you skip a re-run, the earlier result stays.
+- **IMU validation:** a skipped test shows as "SKIPPED", not as "FAIL". If you skip a re-run, the earlier result stays.
 - **Combined validation:** averages use only the tests that ran.
 
 ## Limits

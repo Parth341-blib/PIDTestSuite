@@ -39,22 +39,22 @@ inline bool validateIMU() {
     const char* fixes[5] = {"Keep the robot still and level", "Move the IMU away from motors",
                             "Mount the IMU tighter", "Tune TURN first", "Line up again, then check mount"};
 
-    // While a test runs: what the person has to do, the drift so far and a progress bar
+    // While a test runs: what the person has to do, how far the heading drifted and a progress bar
     auto showRunning = [&](int testIdx, const char* todo, uint32_t color) {
         char title[24];
-        snprintf(title, sizeof(title), "IMU %d/5  %s", testIdx + 1, shortNames[testIdx]);
+        snprintf(title, sizeof(title), "IMU %d/5", testIdx + 1);
         uiScreen(title);
-        uiText(UI_LARGE, 10, 40, 460, UIAlign::CENTER, color, UI_BLACK, "%s", todo);
+        uiText(UI_LARGE, 10, 50, 460, UIAlign::CENTER, color, UI_BLACK, "%s", todo);
     };
     auto showDrift = [&](double drift, int pct) {
-        uiText(UI_MEDIUM, 10, 104, 460, UIAlign::CENTER, UI_GRAY, UI_BLACK, "drift %.2f" UI_DEG, std::fabs(drift));
-        drawProgressBar(10, 154, 460, 14, pct, UI_BLUE);
+        uiText(UI_MEDIUM, 10, 104, 460, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%.2f" UI_DEG, std::fabs(drift));
+        drawProgressBar(10, 150, 460, 16, pct, UI_BLUE);
     };
 
-    const UIButton btnRerun = { 10, 184, 157, 232, UI_CARD,  "AGAIN"};
+    const UIButton btnRerun = { 10, 184, 157, 232, UI_BLUE,  "AGAIN"};
     // Left to right in the same order the controller's LEFT and RIGHT step through them
     const UIButton btnNext  = {323, 184, 470, 232, UI_GREEN, "NEXT"};
-    const UIButton btnSkip  = {167, 184, 313, 232, UI_CARD,  "SKIP"};
+    const UIButton btnSkip  = {167, 184, 313, 232, UI_GRAY,  "SKIP"};
 
     // After a test: show result with highlighted buttons, full controller navigation
     // Left/Right to navigate, A to select, B to re-run
@@ -73,13 +73,13 @@ inline bool validateIMU() {
             if (screenDirty) {
                 if (firstDraw) {
                     char title[24];
-                    snprintf(title, sizeof(title), "IMU %d/5  %s", testIdx + 1, shortNames[testIdx]);
+                    snprintf(title, sizeof(title), "IMU %d/5", testIdx + 1);
                     uiScreen(title);
                     uint32_t color = pass ? UI_GREEN : UI_RED;
-                    uiIcon(pass ? ICON_CHECK : ICON_CROSS, UI_ICON_LARGE, 24, 46, color, UI_BLACK);
-                    uiText(UI_LARGE, 126, 38, 344, UIAlign::LEFT, color, UI_BLACK, "%.2f" UI_DEG, std::fabs(value));
-                    uiText(UI_SMALL, 128, 96, 342, UIAlign::LEFT, UI_GRAY, UI_BLACK, "limit %.1f" UI_DEG, limit);
-                    if (!pass) uiText(UI_SMALL, 10, 146, 460, UIAlign::CENTER, UI_AMBER, UI_BLACK, "%s", fixes[testIdx]);
+                    uiText(UI_LARGE, 10, 42, 460, UIAlign::CENTER, color, UI_BLACK, "%s", pass ? "PASS" : "FAIL");
+                    uiText(UI_MEDIUM, 10, 98, 460, UIAlign::CENTER, UI_WHITE, UI_BLACK,
+                           "%.2f" UI_DEG "  (max %.1f" UI_DEG ")", std::fabs(value), limit);
+                    if (!pass) uiText(UI_MEDIUM, 10, 138, 460, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%s", fixes[testIdx]);
                     firstDraw = false;
                 }
                 drawButton(btnRerun, selectedBtn == 0);
@@ -181,11 +181,11 @@ inline bool validateIMU() {
     // ─── WELCOME SCREEN ─────────────────────────────────────────────
     controller.print(0, 0, "IMU Validation");
     if (imu.is_calibrating()) {
-        uiPrepare("IMU", ICON_SENSOR, UI_AMBER, "WAIT", "IMU is calibrating");
+        uiPrepare("IMU", "CALIBRATING");
         controller.print(1, 0, "IMU calibrating...");
         while (imu.is_calibrating()) pros::delay(50);
     }
-    if (!uiIntro("IMU", ICON_SENSOR, "HANDS OFF", "First test: robot stands still", 60)) {
+    if (!uiIntro("IMU 1/5", "HANDS OFF", 60)) {
         if (vf) fclose(vf);
         return false;
     }
@@ -204,7 +204,7 @@ inline bool validateIMU() {
         logEvent("TEST_START", "StaticDrift", "run_number", (double)testRunCount[0], true, 0,
                  "Starting static drift test");
 
-        showRunning(0, "DON'T TOUCH", UI_AMBER);
+        showRunning(0, "DON'T TOUCH", UI_ORANGE);
         controller.print(0, 0, "T1: DON'T TOUCH!");
         controller.print(1, 0, "Running 10s...");
 
@@ -247,8 +247,8 @@ inline bool validateIMU() {
     }
 
     // ─── PREP FOR TEST 2 ────────────────────────────────────────────
-    uiPrepare("IMU 2/5  MOTORS", ICON_WARNING, UI_RED, "HOLD ROBOT", "Wheels off the floor. Full speed!");
-    controller.print(0, 0, "HOLD ROBOT!");
+    uiPrepare("IMU 2/5", "HOLD ROBOT", UI_RED);
+    controller.print(0, 0, "LIFT WHEELS UP!");
     // Full-power test: never start on a timer. Someone must confirm they have the robot.
     bool skip = waitReadyOrSkip(0);
 
@@ -316,7 +316,7 @@ inline bool validateIMU() {
     }
 
     // ─── PREP FOR TEST 3 ────────────────────────────────────────────
-    uiPrepare("IMU 3/5  DRIVE", ICON_DRIVE, UI_BLUE, "CLEAR 6 FEET", "Set it down. It drives forward.");
+    uiPrepare("IMU 3/5", "CLEAR 6 FEET");
     controller.print(0, 0, "Clear 6ft ahead");
     skip = waitReadyOrSkip(afterPush ? 0 : 60);
     afterPush = false;
@@ -331,7 +331,7 @@ inline bool validateIMU() {
         logEvent("TEST_START", "DriveVibration", "run_number", (double)testRunCount[2], true, 0,
                  "Starting drive vibration test");
 
-        showRunning(2, "STAND CLEAR", UI_AMBER);
+        showRunning(2, "STAND CLEAR", UI_ORANGE);
         controller.print(0, 0, "T3: Driving 48\"");
         controller.print(1, 0, "STAND CLEAR!");
 
@@ -401,7 +401,7 @@ inline bool validateIMU() {
 
         // If re-running, drive back to start position
         if (rerun) {
-            showRunning(2, "DRIVING BACK", UI_AMBER);
+            showRunning(2, "DRIVING BACK", UI_ORANGE);
             controller.print(0, 0, "Returning...");
             SkipWatcher returnSkip;
             chassis.moveToPoint(0, 0, 8000, {.forwards = false}, true); // async so SKIP can stop it
@@ -414,7 +414,7 @@ inline bool validateIMU() {
     }
 
     // ─── PREP FOR TEST 4 ────────────────────────────────────────────
-    uiPrepare("IMU 4/5  TURNS", ICON_TURN, UI_BLUE, "ROOM TO SPIN", "Set it down. Hands off.");
+    uiPrepare("IMU 4/5", "ROOM TO SPIN");
     controller.print(0, 0, "Set robot down");
     skip = waitReadyOrSkip(afterPush ? 0 : 60);
     afterPush = false;
@@ -430,7 +430,7 @@ inline bool validateIMU() {
                  "Starting 360 rotation accuracy test");
 
         int results[4] = {-1, -1, -1, -1};
-        uiMoving("IMU 4/5  TURNS", "", 4, 0, results, "90" UI_DEG);
+        uiMoving("IMU 4/5", 4, 0, results, "90" UI_DEG);
         controller.print(0, 0, "T4: Turning...");
 
         // Reset BOTH chassis frame AND raw IMU heading to sync them
@@ -464,7 +464,7 @@ inline bool validateIMU() {
             if (s < 3) {
                 char target[16];
                 snprintf(target, sizeof(target), "%.0f" UI_DEG, targets[s + 1]);
-                uiMoving("IMU 4/5  TURNS", "", 4, s + 1, results, target);
+                uiMoving("IMU 4/5", 4, s + 1, results, target);
                 drawButton(SKIP_BUTTON);
             }
 
@@ -498,7 +498,7 @@ inline bool validateIMU() {
     }
 
     // ─── PREP FOR TEST 5 ────────────────────────────────────────────
-    uiPrepare("IMU 5/5  SPINS", ICON_TAPE, UI_AMBER, "ON THE TAPE", "Line it up. It spins 3 times.");
+    uiPrepare("IMU 5/5", "ON THE TAPE", UI_ORANGE);
     controller.print(0, 0, "Last test next");
     // The IMU can't check itself, so a person lines the robot up with a tape line
     // before and after the spins. Never on a timer: a missed line-up means a wrong result.
@@ -526,7 +526,7 @@ inline bool validateIMU() {
                  "Starting 3x consistency test");
 
         int results[3] = {-1, -1, -1};
-        uiMoving("IMU 5/5  SPINS", "", 3, 0, results, "1", "of 3 spins");
+        uiMoving("IMU 5/5", 3, 0, results, "360" UI_DEG);
         controller.print(0, 0, "T5: 3x Spins");
 
         chassis.setPose(0, 0, 0);
@@ -563,7 +563,7 @@ inline bool validateIMU() {
             logEvent("TEST_DATA", "Consistency", label, err, rotOk, 5.0, "");
 
             if (rot < 2) {
-                uiMoving("IMU 5/5  SPINS", "", 3, rot + 1, results, rot == 0 ? "2" : "3", "of 3 spins");
+                uiMoving("IMU 5/5", 3, rot + 1, results, "360" UI_DEG);
                 drawButton(SKIP_BUTTON);
             }
         }
@@ -573,7 +573,7 @@ inline bool validateIMU() {
             break;
         }
 
-        uiPrepare("IMU 5/5  SPINS", ICON_TAPE, UI_AMBER, "BACK ON TAPE", "Line it up exactly as before");
+        uiPrepare("IMU 5/5", "BACK ON TAPE", UI_ORANGE);
         controller.print(0, 0, "Line up again");
         waitForPerson("On line? A=Done");
 
@@ -599,27 +599,13 @@ inline bool validateIMU() {
     auto failed = [&](int i) { return testDone[i] && !testPassed[i]; };
 
     char title[24];
-    snprintf(title, sizeof(title), "IMU  %d OF 5 PASSED", passed);
+    snprintf(title, sizeof(title), "IMU %d/5 PASSED", passed);
     uiScreen(title);
 
-    // One box per test: green passed, red failed, gray skipped
     for (int i = 0; i < 5; i++) {
-        int x = 10 + i * 93;
-        uint32_t color = !testDone[i] ? UI_GRAY : testPassed[i] ? UI_GREEN : UI_RED;
-        uiBox(x, 42, x + 87, 138, UI_CARD);
-        if (testDone[i]) uiIcon(testPassed[i] ? ICON_CHECK : ICON_CROSS, UI_ICON_MEDIUM, x + 24, 54, color, UI_CARD);
-        else uiText(UI_SMALL, x + 4, 62, 80, UIAlign::CENTER, color, UI_CARD, "skipped");
-        uiText(UI_SMALL, x + 4, 104, 80, UIAlign::CENTER, UI_WHITE, UI_CARD, "%s", shortNames[i]);
-    }
-
-    // The most basic problem first: fixing it may fix the others too
-    int firstFailed = 0;
-    while (firstFailed < 5 && !failed(firstFailed)) firstFailed++;
-    if (firstFailed < 5) {
-        uiText(UI_MEDIUM, 10, 154, 460, UIAlign::CENTER, UI_AMBER, UI_BLACK, "%s", fixes[firstFailed]);
-    } else {
-        uiText(UI_MEDIUM, 10, 154, 460, UIAlign::CENTER, passed == 5 ? UI_GREEN : UI_GRAY, UI_BLACK, "%s",
-               passed == 5 ? "IMU IS GOOD" : "No failures");
+        uiText(UI_MEDIUM, 10, 44 + i * 36, 290, UIAlign::LEFT,
+               !testDone[i] ? UI_GRAY : testPassed[i] ? UI_GREEN : UI_RED, UI_BLACK, "%d. %s: %s",
+               i + 1, shortNames[i], !testDone[i] ? "SKIPPED" : testPassed[i] ? "PASS" : "FAIL");
     }
 
     // Insight-based recommendations

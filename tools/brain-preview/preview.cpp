@@ -270,12 +270,12 @@ void playEverything() {
     warm.batteryPct = 42; warm.motorTemp = 44;
 
     std::vector<Step> menu;
-    for (const char* key : {"DOWN", "DOWN", "DOWN", "UP", "DOWN", "UP", "RIGHT", "UP", "UP", "UP", "LEFT"}) menu.push_back({"HEALTH", key});
-    menu.push_back({"HEALTH", "tap:EXIT"});
+    for (const char* key : {"DOWN", "DOWN", "DOWN", "UP", "DOWN", "UP", "RIGHT", "UP", "UP", "UP", "LEFT"}) menu.push_back({"TUNING MENU", key});
+    menu.push_back({"TUNING MENU", "tap:EXIT"});
     play("menu", good, menu, [] { tuningMenu(); drawDriveStatus(-12.34, 104.5, -123.45, 78.7); });
 
     for (auto& h : {std::pair<const char*, Robot>{"health-good", good}, {"health-warm", warm}, {"health-bad", bad}})
-        play(h.first, h.second, {{"tap to close", "B", 1, 2000}}, robotHealthCheck);
+        play(h.first, h.second, {{"HEALTH", "B", 1, 2000}}, robotHealthCheck);
 
     Robot push = good, stuck = good;
     push.pushed = stuck.pushed = stuck.podStuck = true;
@@ -294,13 +294,13 @@ void playEverything() {
         play(("angular-" + tag).c_str(), r.second,
              {{"READY", "tap:READY", 999, 2500}, {"START", "RIGHT"}, {"START", "DOWN"}, {"START", "LEFT"},
               {"START", "tap:START"},
-              {"average error", "RIGHT", 2, 2000}, {"average error", "UP"}, {"average error", "DOWN"}, {"average error", "tap:OVERSHOOT"}, {"average error", "tap:UNDERSHOOT", 1, 2000},
-              {"average error", "tap:OSCILLATES", 1, 2000}, {"average error", "tap:LOOKS GOOD", 99, 2000}}, guidedAngularPIDTuning);
+              {"OF 10", "RIGHT", 2, 2000}, {"OF 10", "UP"}, {"OF 10", "DOWN"}, {"OF 10", "tap:OVERSHOOT"}, {"OF 10", "tap:UNDERSHOOT", 1, 2000},
+              {"OF 10", "tap:OSCILLATES", 1, 2000}, {"OF 10", "tap:LOOKS GOOD", 99, 2000}}, guidedAngularPIDTuning);
         play(("lateral-" + tag).c_str(), r.second,
              {{"READY", "tap:READY", 999, 2500}, {"START", "RIGHT"}, {"START", "DOWN"}, {"START", "LEFT"},
               {"START", "tap:START"},
-              {"average error", "RIGHT", 2, 2000}, {"average error", "UP"}, {"average error", "DOWN"}, {"average error", "tap:OVERSHOOT"}, {"average error", "tap:UNDERSHOOT", 1, 2000},
-              {"average error", "tap:OSCILLATES", 1, 2000}, {"average error", "tap:LOOKS GOOD", 99, 2000}}, guidedLateralPIDTuning);
+              {"OF 10", "RIGHT", 2, 2000}, {"OF 10", "UP"}, {"OF 10", "DOWN"}, {"OF 10", "tap:OVERSHOOT"}, {"OF 10", "tap:UNDERSHOOT", 1, 2000},
+              {"OF 10", "tap:OSCILLATES", 1, 2000}, {"OF 10", "tap:LOOKS GOOD", 99, 2000}}, guidedLateralPIDTuning);
         play(("combined-" + tag).c_str(), r.second,
              {{"START", "RIGHT"}, {"START", "DOWN"}, {"START", "LEFT"}, {"START", "tap:START"},
               {"READY", "tap:READY", 99, 2500}}, combinedPIDValidation);
@@ -309,25 +309,25 @@ void playEverything() {
     drifting.imuDrift = 0.4;
     play("imu-drift", drifting, {{"READY", "tap:READY", 99, 2500}, {"AGAIN", "tap:NEXT", 99}}, validateIMU);
     play("angular-exit", good, {{"READY", "tap:READY", 99, 2500}, {"START", "tap:START"},
-                                {"average error", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
-    play("lateral-skip", good, {{"READY", "tap:READY", 2, 2500}, {"START", "tap:START"}, {"DRIVE  1", "X", 1, 100},
+                                {"OF 10", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
+    play("lateral-skip", good, {{"READY", "tap:READY", 2, 2500}, {"START", "tap:START"}, {"DRIVE 1", "X", 1, 100},
                                 {"PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
-                                {"READY", "tap:READY", 99, 2500}, {"average error", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
+                                {"READY", "tap:READY", 99, 2500}, {"OF 10", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
     // SKIP once while the robot moves, then once on the READY screen after the push check
-    play("angular-skip", good, {{"READY", "tap:READY", 1, 2500}, {"START", "tap:START"}, {"TURN  1", "X", 1, 100},
+    play("angular-skip", good, {{"READY", "tap:READY", 1, 2500}, {"START", "tap:START"}, {"TURN 1", "X", 1, 100},
                                 {"PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
-                                {"READY", "tap:READY", 99, 2500}, {"average error", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
-    play("combined-skip", good, {{"START", "tap:START"}, {"READY", "tap:READY", 1, 2500}, {"hands off", "X", 1, 600},
+                                {"READY", "tap:READY", 99, 2500}, {"OF 10", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
+    play("combined-skip", good, {{"START", "tap:START"}, {"READY", "tap:READY", 1, 2500}, {"PATH 1/7", "X", 1, 600},
                                  {"PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
                                  {"READY", "tap:READY", 99, 2500}}, combinedPIDValidation);
     play("combined-skip-all", good, {{"START", "tap:START"}, {"PUSH", "tap:DONE", 99, 2500},
                                      {"SKIP", "tap:SKIP", 99, 2500}}, combinedPIDValidation);
     play("imu-skip", good, {{"PUSH", "tap:DONE", 99, 2500},
                             {"HOLD TIGHT", "X", 1, 1500}, {"ON THE TAPE", "tap:READY", 1, 2500},
-                            {"IMU 4/5  TURNS", "tap:SKIP", 1, 2500}, {"READY", "tap:READY", 99, 2500},
+                            {"IMU 4/5", "tap:SKIP", 1, 2500}, {"READY", "tap:READY", 99, 2500},
                             {"AGAIN", "tap:NEXT", 99}}, validateIMU);
     play("lateral-exit", good, {{"READY", "tap:READY", 99, 2500}, {"START", "tap:START"},
-                                {"average error", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
+                                {"OF 10", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
 }
 
 int shots(const std::string& folder) {

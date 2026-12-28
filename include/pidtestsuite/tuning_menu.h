@@ -17,7 +17,7 @@ inline void returnToMenuCountdown() {
         int secLeft = 10 - (int)((pros::millis() - startTime) / 1000);
         if (secLeft <= 0) return;
         if (secLeft != shownSec) {
-            uiText(UI_SMALL, 10, 210, 460, UIAlign::CENTER, UI_GRAY, UI_BLACK, "tap to close  %d s", secLeft);
+            drawCountdownButton("DONE", secLeft);  // any tap closes
             controller.print(1, 0, "Menu in %ds | A=Skip | B=Back", secLeft);
             shownSec = secLeft;
         }
@@ -32,30 +32,22 @@ inline void returnToMenuCountdown() {
 }
 
 inline void tuningMenu() {
-    // Six tools in a grid and EXIT below them. The order here is the number used in the
-    // switch below; `grid` says where each one is on the screen.
+    // Two columns and PUSH CHECK across the bottom, in the order of the switch below
     constexpr int NUM_BTNS = 7;
     const UIButton btns[NUM_BTNS] = {
-        { 10,   4, 157,  90, UI_CARD, "IMU",    ICON_SENSOR, UI_BLUE},
-        {167,   4, 313,  90, UI_CARD, "TURN",   ICON_TURN,   UI_AMBER},
-        {323,   4, 470,  90, UI_CARD, "DRIVE",  ICON_DRIVE,  UI_GREEN},
-        { 10,  98, 157, 184, UI_CARD, "PATH",   ICON_PATH,   0xB98CFF},
-        {323,  98, 470, 184, UI_CARD, "HEALTH", ICON_HEALTH, UI_RED},
-        {370, 192, 470, 235, UI_CARD, "EXIT"},
-        {167,  98, 313, 184, UI_CARD, "PUSH",   ICON_PUSH,   0x35D0C8},
+        { 10,  44, 235,  86, UI_BLUE,   "1. IMU"},
+        {245,  44, 470,  86, UI_ORANGE, "2. TURN"},
+        { 10,  93, 235, 135, UI_GREEN,  "3. DRIVE"},
+        {245,  93, 470, 135, 0xCC44FF,  "4. PATH"},
+        { 10, 142, 235, 184, 0x44FFCC,  "5. HEALTH"},
+        {245, 142, 470, 184, UI_RED,    "6. EXIT"},
+        { 10, 191, 470, 233, 0x2266AA,  "7. PUSH CHECK"},
     };
-    const int grid[3][3] = {{0, 1, 2}, {3, 6, 4}, {5, 5, 5}};
-    const int columns[3] = {3, 3, 1};
+    const int columns[4] = {2, 2, 2, 1};
 
     auto drawMenu = [&](int selected) {
-        pros::screen::set_eraser(UI_BLACK);
-        pros::screen::erase();
+        uiScreen("TUNING MENU");
         for (int i = 0; i < NUM_BTNS; i++) drawButton(btns[i], i == selected);
-        // The gains in use now
-        uiText(UI_SMALL, 12, 203, 175, UIAlign::LEFT, UI_GRAY, UI_BLACK, "Turn %.2f / %.1f",
-               angular_controller.kP, angular_controller.kD);
-        uiText(UI_SMALL, 190, 203, 175, UIAlign::LEFT, UI_GRAY, UI_BLACK, "Drive %.2f / %.1f",
-               lateral_controller.kP, lateral_controller.kD);
     };
 
     // Controller navigation state
@@ -72,7 +64,7 @@ inline void tuningMenu() {
         // Wait for button selection
         int choice = -1;
         while (choice == -1) {
-            const int selectedBtn = grid[row][col];
+            const int selectedBtn = row * 2 + col;
             if (screenDirty) {
                 drawMenu(selectedBtn);
                 screenDirty = false;
@@ -85,11 +77,11 @@ inline void tuningMenu() {
             controller.print(0, 0, "Tuning Menu    ");
             controller.print(1, 0, "A: %s      ", btns[selectedBtn].label);
 
-            navigateButtons(row, col, columns, 3, lastNavTime);
+            navigateButtons(row, col, columns, 4, lastNavTime);
             
             // Handle A button (select)
             if (controller.get_digital_new_press(DIGITAL_A)) {
-                choice = grid[row][col];
+                choice = row * 2 + col;
             }
             
             // Handle B button (exit)
@@ -100,9 +92,8 @@ inline void tuningMenu() {
             // Handle touchscreen
             int touchChoice = detectButtonPress(btns, NUM_BTNS);
             if (touchChoice != -1) {
-                for (int r = 0; r < 3; r++)
-                    for (int c = 0; c < columns[r]; c++)
-                        if (grid[r][c] == touchChoice) { row = r; col = c; }
+                row = touchChoice / 2;
+                col = touchChoice % 2;
                 choice = touchChoice;
             }
             
@@ -161,17 +152,12 @@ inline void tuningMenu() {
                 // EXIT — show final PID values from both controllers
                 running = false;
                 {
-                    // The last 25 pixels stay free for the driving status row
-                    uiScreen("Copy into drive.cpp");
-                    char value[24];
-                    const char* names[4] = {"Turn kP", "Turn kD", "Drive kP", "Drive kD"};
-                    const double values[4] = {angular_controller.kP, angular_controller.kD,
-                                              lateral_controller.kP, lateral_controller.kD};
-                    for (int i = 0; i < 4; i++) {
-                        int x = i % 2 ? 245 : 10, y = i < 2 ? 34 : 124;
-                        snprintf(value, sizeof(value), "%.2f", values[i]);
-                        uiValueBox(x, y, x + 225, y + 84, names[i], value);
-                    }
+                    // The bottom row stays free for the driving status
+                    uiScreen("COPY INTO drive.cpp", UI_ORANGE);
+                    uiText(UI_LARGE, 10, 62, 460, UIAlign::LEFT, UI_WHITE, UI_BLACK, "TURN  %.2f / %.2f",
+                           angular_controller.kP, angular_controller.kD);
+                    uiText(UI_LARGE, 10, 126, 460, UIAlign::LEFT, UI_WHITE, UI_BLACK, "DRIVE  %.2f / %.2f",
+                           lateral_controller.kP, lateral_controller.kD);
                 }
                 controller.print(0, 0, "A:%.1f/%.1f L:%.1f/%.1f",
                     angular_controller.kP, angular_controller.kD,

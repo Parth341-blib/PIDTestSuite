@@ -205,9 +205,9 @@ inline bool guidedAngularPIDTuning() {
         // push somebody is at the robot, so it never starts by itself then.
         auto promptNextTurn = [&](int next, bool afterPush) -> bool {
             if (afterPush) {
-                char target[16];
-                snprintf(target, sizeof(target), "TO %.0f" UI_DEG, targets[next]);
-                uiPrepare("TURN", ICON_TURN, UI_BLUE, target, "Hands off");
+                char target[24];
+                snprintf(target, sizeof(target), "TURN TO %.0f" UI_DEG, targets[next]);
+                uiPrepare("TURN", target);
             }
             controller.print(0, 0, "Next: %s", turnDescs[next]);
             return waitReadyOrSkip(afterPush ? 0 : 10);
@@ -230,11 +230,10 @@ inline bool guidedAngularPIDTuning() {
                 continue;
             }
 
-            char title[16], note[16], bigText[16];
+            char title[16], bigText[16];
             snprintf(title, sizeof(title), "TURN %d/%d", s + 1, NUM_TURNS);
-            snprintf(note, sizeof(note), "round %d", round);
             snprintf(bigText, sizeof(bigText), "%.0f" UI_DEG, targets[s]);
-            uiMoving(title, note, NUM_TURNS, s, results, bigText);
+            uiMoving(title, NUM_TURNS, s, results, bigText);
             controller.print(0, 0, "R%d T%d/%d X=Skip", round, s + 1, NUM_TURNS);
             controller.print(1, 0, "%s", turnDescs[s]);
             
@@ -370,12 +369,12 @@ inline bool guidedAngularPIDTuning() {
                      targets[s], p.theta, err, detail);
 
             results[s] = err < 2.0;
-            uiScreen(title, note);
+            uiScreen(title);
             uiDots(NUM_TURNS, -1, results);
             snprintf(bigText, sizeof(bigText), "%.1f" UI_DEG, err);
             char nextText[16] = "";
             if (!lastTurn) snprintf(nextText, sizeof(nextText), "%.0f" UI_DEG, targets[s + 1]);
-            uiStepResult(bigText, VERDICT_WORDS[classification], results[s], ICON_TURN, lastTurn ? nullptr : nextText);
+            uiStepResult(bigText, VERDICT_WORDS[classification], results[s], lastTurn ? nullptr : nextText);
             
             // Close trajectory file for this turn
             closeTrajFile(s);
@@ -400,7 +399,7 @@ inline bool guidedAngularPIDTuning() {
 
     // ─── WHAT TO PREPARE, THEN THE VALUES TO START WITH ─────────────
     controller.print(0, 0, "Angular PID Tune");
-    if (!uiIntro("TURN", ICON_TURN, "ROOM TO SPIN", "Mark the spot with tape", 30)) return false;
+    if (!uiIntro("TURN", "ROOM TO SPIN", 30)) return false;
 
     bool start = uiValueScreen("TURN START VALUES", "kP", "kD",
         [&](int i, char* text, size_t size) { snprintf(text, size, "%.2f", i ? workingKD : workingKP); },
@@ -481,8 +480,7 @@ inline bool guidedAngularPIDTuning() {
         }
 
         // Show round summary
-        uiRoundResult(round, MAX_ROUNDS, roundAvgErr, round >= 2 ? avgErrHistory[round - 2] : -1,
-                      UI_DEG, roundMaxErr < 2.0);
+        uiRoundResult(round, MAX_ROUNDS, roundAvgErr, UI_DEG, roundMaxErr < 2.0);
 
         // AUTO-CLASSIFICATION: WEIGHTED VOTING from 7 turns (IMPROVED)
         // Weight scheme prioritizes cardinal angles (90°, 180°, 270°) which are most critical
@@ -579,7 +577,7 @@ inline bool guidedAngularPIDTuning() {
                 if (screenDirty) {
                     const int selected = selectedRow * perRow + selectedCol;
                     for (int i = 0; i < VERDICT_COUNT; i++)
-                        if (drawnButton < 0 || i == selected || i == drawnButton) drawVerdictButton(i, autoChoice, selected);
+                        if (drawnButton < 0 || i == selected || i == drawnButton) drawButton(VERDICT_BUTTONS[i], i == selected);
                     drawnButton = selected;
                     screenDirty = false;
                 }
@@ -1046,7 +1044,7 @@ inline bool guidedAngularPIDTuning() {
         }
 
         if (!done) {
-            uiNextRound(round + 1, workingKP, workingKD, prevKP, prevKD);
+            uiNextRound(workingKP, workingKD, prevKP, prevKD);
             controller.print(0, 0, "kP%.2f kD%.2f", workingKP, workingKD);
 
             skipFirstTurn = waitReadyOrSkip(30);
@@ -1205,7 +1203,7 @@ inline bool guidedAngularPIDTuning() {
     }
 
     // FINAL SCREEN
-    uiTuningDone("TURN", exited, workingKP, workingKD, bestRoundFound > 0 ? bestErrorFound : -1, UI_DEG);
+    uiTuningDone("TURN", exited, workingKP, workingKD);
 
     controller.print(0, 0, "%s kP%.2f kD%.2f", exited ? "EXIT" : "DONE", workingKP, workingKD);
     controller.print(1, 0, exited ? "Values restored" : "Update drive.cpp!");

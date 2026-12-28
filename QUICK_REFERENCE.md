@@ -1,6 +1,6 @@
 # Quick Reference: Checking PID Values
 
-This covers the values screen that opens when you tap **PATH** (Step 4). TURN and DRIVE open the same kind of screen, with one box for kP and one for kD. The other steps are in [PID_TUNING_WORKFLOW.md](PID_TUNING_WORKFLOW.md).
+This covers the values screen that opens when you tap **4. PATH** (Step 4). TURN and DRIVE open the same kind of screen, with one box for kP and one for kD. The other steps are in [PID_TUNING_WORKFLOW.md](PID_TUNING_WORKFLOW.md).
 
 ## Do you need to enter anything?
 
@@ -11,7 +11,7 @@ Enter values by hand only if the program was restarted after tuning, because the
 ## The screen
 
 ```
-PATH VALUES              tap to edit
+=== PATH VALUES ===
 [ Drive kP / kD ]  [ Turn kP / kD ]
 [   3.5 / 10.2  ]  [  3.8 / 14.5  ]
 [     RESET     ]  [    START     ]
@@ -28,7 +28,7 @@ PATH VALUES              tap to edit
 ## Changing a value
 
 ```
-Drive kP                 0.3 to 15
+=== Drive kP ===
              3.45
 [-0.5]  [-0.1]  [+0.1]  [+0.5]
 [   CANCEL   ]  [    SAVE    ]
