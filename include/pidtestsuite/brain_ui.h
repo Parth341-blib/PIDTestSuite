@@ -202,10 +202,10 @@ inline void uiGains(int y0, int y1, double kP, double kD, uint32_t color, double
 // One status row at the bottom of the screen while driving. It leaves the rest of the
 // screen alone, so the final PID values from the tuning menu stay readable.
 inline void drawDriveStatus(double x, double y, double theta, double leftInches) {
-    uiText(UI_MEDIUM, 10, 206, 115, UIAlign::LEFT, UI_WHITE, UI_BLACK, "X %.1f", x);
-    uiText(UI_MEDIUM, 125, 206, 115, UIAlign::LEFT, UI_WHITE, UI_BLACK, "Y %.1f", y);
-    uiText(UI_MEDIUM, 240, 206, 115, UIAlign::LEFT, UI_WHITE, UI_BLACK, "T %.0f" UI_DEG, theta);
-    uiText(UI_MEDIUM, 355, 206, 115, UIAlign::RIGHT, UI_WHITE, UI_BLACK, "Left %.0f\"", leftInches);
+    uiText(UI_MEDIUM, 10, 206, 120, UIAlign::LEFT, UI_WHITE, UI_BLACK, "X%.1f", x);
+    uiText(UI_MEDIUM, 130, 206, 120, UIAlign::LEFT, UI_WHITE, UI_BLACK, "Y%.1f", y);
+    uiText(UI_MEDIUM, 250, 206, 105, UIAlign::LEFT, UI_WHITE, UI_BLACK, "T%.0f" UI_DEG, theta);
+    uiText(UI_MEDIUM, 355, 206, 115, UIAlign::RIGHT, UI_WHITE, UI_BLACK, "L %.0f\"", leftInches);
 }
 
 // ─── BUTTONS ──────────────────────────────────────────────────────
@@ -264,9 +264,9 @@ inline const char* const VERDICT_WORDS[VERDICT_COUNT] = {
 inline const UIButton VERDICT_BUTTONS[VERDICT_COUNT] = {
     { 10, 128, 235, 176, UI_RED, VERDICT_WORDS[OVERSHOOT]},
     {245, 128, 470, 176, UI_BLUE, VERDICT_WORDS[UNDERSHOOT]},
-    { 10, 184, 186, 232, UI_ORANGE, VERDICT_WORDS[OSCILLATES]},
-    {195, 184, 377, 232, UI_GREEN, VERDICT_WORDS[LOOKS_GOOD]},
-    {386, 184, 470, 232, UI_GRAY, VERDICT_WORDS[EXIT_TUNER]},
+    { 10, 184, 191, 232, UI_ORANGE, VERDICT_WORDS[OSCILLATES]},
+    {199, 184, 381, 232, UI_GREEN, VERDICT_WORDS[LOOKS_GOOD]},
+    {389, 184, 470, 232, UI_GRAY, VERDICT_WORDS[EXIT_TUNER]},
 };
 inline constexpr int VERDICT_COLUMNS[2] = {2, 3};  // buttons in each row
 
@@ -561,10 +561,10 @@ inline void robotHealthCheck() {
 
             char value[16], label[32];
             snprintf(value, sizeof(value), "%d%%", percent);
-            snprintf(label, sizeof(label), "Battery %.1f V", volts);
+            snprintf(label, sizeof(label), "Batt %.1f V", volts);
             uiValueBox(10, 46, 235, 172, label, value, batteryColor);
             snprintf(value, sizeof(value), "%.0f" UI_DEG, hottest);
-            uiValueBox(245, 46, 470, 172, "Hottest motor", value, motorColor);
+            uiValueBox(245, 46, 470, 172, "Hot motor", value, motorColor);
 
             bool ready = goodBattery && goodMotors;
             uiText(UI_LARGE, 10, 183, 290, UIAlign::CENTER, ready ? UI_GREEN : UI_RED, UI_BLACK, "%s",

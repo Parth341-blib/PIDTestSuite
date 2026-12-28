@@ -154,9 +154,11 @@ inline void tuningMenu() {
                 {
                     // The bottom row stays free for the driving status
                     uiScreen("COPY INTO drive.cpp", UI_ORANGE);
-                    uiText(UI_LARGE, 10, 62, 460, UIAlign::LEFT, UI_WHITE, UI_BLACK, "TURN  %.2f / %.2f",
+                    uiText(UI_MEDIUM, 10, 68, 100, UIAlign::LEFT, UI_WHITE, UI_BLACK, "TURN");
+                    uiText(UI_LARGE, 115, 62, 355, UIAlign::LEFT, UI_WHITE, UI_BLACK, "%.2f / %.2f",
                            angular_controller.kP, angular_controller.kD);
-                    uiText(UI_LARGE, 10, 126, 460, UIAlign::LEFT, UI_WHITE, UI_BLACK, "DRIVE  %.2f / %.2f",
+                    uiText(UI_MEDIUM, 10, 132, 100, UIAlign::LEFT, UI_WHITE, UI_BLACK, "DRIVE");
+                    uiText(UI_LARGE, 115, 126, 355, UIAlign::LEFT, UI_WHITE, UI_BLACK, "%.2f / %.2f",
                            lateral_controller.kP, lateral_controller.kD);
                 }
                 controller.print(0, 0, "A:%.1f/%.1f L:%.1f/%.1f",

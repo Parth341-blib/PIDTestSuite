@@ -74,4 +74,4 @@ This repository is a full PROS project for one robot. The suite itself is the he
 
 ## License
 
-The suite is under the [MIT license](LICENSE). The letters on the screens are Barlow Semi Condensed, under the [SIL Open Font License](tools/brain-font/OFL.txt), which is also in `ui_font.h`. The PROS, LemLib, okapilib and fmt files in this repository belong to their own projects and keep their own licenses.
+The suite is under the [MIT license](LICENSE). The letters on the screens are Noto Sans Mono, under the [SIL Open Font License](tools/brain-font/OFL.txt), which is also in `ui_font.h`. The PROS, LemLib, okapilib and fmt files in this repository belong to their own projects and keep their own licenses.

@@ -664,7 +664,7 @@ inline bool guidedLateralPIDTuning() {
             snprintf(bigText, sizeof(bigText), "%.1f\"", fwdErr);
             char nextText[16] = "";
             if (!lastTest)
-                snprintf(nextText, sizeof(nextText), "%.0f\"%s", tests[t + 1].distance, tests[t + 1].includeReverse ? " + back" : "");
+                snprintf(nextText, sizeof(nextText), "%.0f\"%s", tests[t + 1].distance, tests[t + 1].includeReverse ? " +back" : "");
             uiStepResult(bigText, vote != LOOKS_GOOD ? VERDICT_WORDS[vote]
                                   : lateralDrift > 2.5 ? "DRIFTED" : results[t] ? VERDICT_WORDS[vote] : "CLOSE", results[t],
                          lastTest ? nullptr : nextText);

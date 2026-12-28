@@ -127,7 +127,7 @@ inline bool combinedPIDValidation() {
         angularKD = angular_controller.kD;
     };
     
-    bool start = uiValueScreen("PATH VALUES", "Drive  kP / kD", "Turn  kP / kD",
+    bool start = uiValueScreen("PATH VALUES", "Drive kP/kD", "Turn kP/kD",
         [&](int i, char* text, size_t size) {
             snprintf(text, size, "%.1f / %.1f", i ? angularKP : lateralKP, i ? angularKD : lateralKD);
         },
@@ -742,7 +742,7 @@ inline bool combinedPIDValidation() {
             snprintf(position, sizeof(position), "%.1f\"", avgPosErr);
             snprintf(angle, sizeof(angle), "%.1f" UI_DEG, avgAngErr);
         }
-        uiValueBox(10, 46, 235, 172, "Position error", position,
+        uiValueBox(10, 46, 235, 172, "Drive error", position,
                    completedCount == 0 ? UI_GRAY : avgPosErr < 2.0 ? UI_GREEN : UI_RED);
         uiValueBox(245, 46, 470, 172, "Turn error", angle,
                    completedCount == 0 ? UI_GRAY : avgAngErr < 3.0 ? UI_GREEN : UI_RED);

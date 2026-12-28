@@ -36,8 +36,8 @@ inline bool validateIMU() {
 
     // Short names for the screen (testNames go to the log)
     const char* shortNames[5] = {"STILL", "MOTORS", "DRIVE", "TURNS", "SPINS"};
-    const char* fixes[5] = {"Keep the robot still and level", "Move the IMU away from motors",
-                            "Mount the IMU tighter", "Tune TURN first", "Line up again, then check mount"};
+    const char* fixes[5] = {"Keep robot still and level", "Move IMU away from motors",
+                            "Mount the IMU tighter", "Tune TURN first", "Line up, then check mount"};
 
     // While a test runs: what the person has to do, how far the heading drifted and a progress bar
     auto showRunning = [&](int testIdx, const char* todo, uint32_t color) {
@@ -603,7 +603,7 @@ inline bool validateIMU() {
     uiScreen(title);
 
     for (int i = 0; i < 5; i++) {
-        uiText(UI_MEDIUM, 10, 44 + i * 36, 290, UIAlign::LEFT,
+        uiText(UI_MEDIUM, 10, 44 + i * 36, i < 3 ? 460 : 290, UIAlign::LEFT,
                !testDone[i] ? UI_GRAY : testPassed[i] ? UI_GREEN : UI_RED, UI_BLACK, "%d. %s: %s",
                i + 1, shortNames[i], !testDone[i] ? "SKIPPED" : testPassed[i] ? "PASS" : "FAIL");
     }

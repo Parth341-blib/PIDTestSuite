@@ -246,7 +246,7 @@ These are only a guide, and your robot may need values outside them.
 The test displays:
 ```
 === PATH 7/7 RUN ===
-Position error 1.2"    Turn error 2.1°
+Drive error 1.2"    Turn error 2.1°
 ```
 
 Both are averages. The errors of each test and more details go to `/usd/combined_pid_val.csv`:
