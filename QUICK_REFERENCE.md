@@ -1,6 +1,6 @@
 # Quick Reference: Checking PID Values
 
-This covers the values screen that opens when you tap **4. PATH** (Step 4). TURN and DRIVE open the same kind of screen, with one box for kP and one for kD. The other steps are in [PID_TUNING_WORKFLOW.md](PID_TUNING_WORKFLOW.md).
+This covers the values screen that opens when you tap **4. PATH** (Step 4). ANGULAR and LATERAL open the same kind of screen, with one box for kP and one for kD. The other steps are in [PID_TUNING_WORKFLOW.md](PID_TUNING_WORKFLOW.md).
 
 ## Do you need to enter anything?
 
@@ -12,15 +12,15 @@ Enter values by hand only if the program was restarted after tuning, because the
 
 ```
 === PATH VALUES ===
-[ Drive kP / kD ]  [ Turn kP / kD ]
+[ Lateral kP/kD ]  [ Angular kP/kD ]
 [   3.5 / 10.2  ]  [  3.8 / 14.5  ]
 [     RESET     ]  [    START     ]
 ```
 
 | Button | Controller | What it does |
 |--------|-----------|--------------|
-| **Drive box** | Select it, press A | Sets the drive (lateral) kP, then kD |
-| **Turn box** | Select it, press A | Sets the turn (angular) kP, then kD |
+| **Lateral box** | Select it, press A | Sets the lateral (driving) kP, then kD |
+| **Angular box** | Select it, press A | Sets the angular (turning) kP, then kD |
 | **START** | Select it, press A | Uses the values on the screen and goes on |
 | **RESET** | X | Brings back the values from before your edits, and stays on this screen |
 | (none) | B | Goes back to the menu without running or changing anything |
@@ -28,7 +28,7 @@ Enter values by hand only if the program was restarted after tuning, because the
 ## Changing a value
 
 ```
-=== Drive kP ===
+=== Lateral kP ===
              3.45
 [-0.5]  [-0.1]  [+0.1]  [+0.5]
 [   CANCEL   ]  [    SAVE    ]
@@ -44,10 +44,10 @@ The buttons move in steps of 0.1, so you may not hit a value like 3.45 exactly. 
 
 | Value | Min | Max |
 |-------|-----|-----|
-| Drive kP | 0.3 | 15 |
-| Drive kD | 0 | 60 |
-| Turn kP | 0.5 | 20 |
-| Turn kD | 2 | 80 |
+| Lateral kP | 0.3 | 15 |
+| Lateral kD | 0 | 60 |
+| Angular kP | 0.5 | 20 |
+| Angular kD | 2 | 80 |
 
 ## Before the robot moves
 

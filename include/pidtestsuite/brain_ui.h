@@ -154,7 +154,7 @@ inline void uiFrame(int x0, int y0, int x1, int y1, int width, uint32_t color) {
 inline void uiScreen(const char* title, uint32_t color = UI_GREEN) {
     pros::screen::set_eraser(UI_BLACK);
     pros::screen::erase();
-    uiText(UI_MEDIUM, 10, 4, 460, UIAlign::CENTER, color, UI_BLACK, "=== %s ===", title);
+    uiText(UI_MEDIUM, 0, 4, 480, UIAlign::CENTER, color, UI_BLACK, "=== %s ===", title);
 }
 
 // One dot per step, in the middle between SKIP and READY: done dots are green or red, the current one is white.
@@ -311,16 +311,16 @@ inline void uiTuningDone(const char* name, bool exited, double kP, double kD) {
 
 // ─── PID VALUE SCREEN ─────────────────────────────────────────────
 // Two boxes to edit, START, and RESET to undo the edits
-inline const UIButton VALUE_BOX_1  = { 10,  46, 235, 172, UI_BLACK, ""};
-inline const UIButton VALUE_BOX_2  = {245,  46, 470, 172, UI_BLACK, ""};
-inline const UIButton START_BUTTON = {245, 184, 470, 232, UI_GREEN, "START"};
-inline const UIButton RESET_BUTTON = { 10, 184, 235, 232, UI_GRAY, "RESET"};
+inline const UIButton VALUE_BOX_1  = {  4,  46, 236, 172, UI_BLACK, ""};
+inline const UIButton VALUE_BOX_2  = {244,  46, 476, 172, UI_BLACK, ""};
+inline const UIButton START_BUTTON = {244, 184, 476, 232, UI_GREEN, "START"};
+inline const UIButton RESET_BUTTON = {  4, 184, 236, 232, UI_GRAY, "RESET"};
 
 inline void drawValueScreen(const char* title, const char* label1, const char* value1,
                             const char* label2, const char* value2, int row, int col) {
     uiScreen(title);
-    uiValueBox(10, 46, 235, 172, label1, value1, UI_WHITE, row == 0 && col == 0);
-    uiValueBox(245, 46, 470, 172, label2, value2, UI_WHITE, row == 0 && col == 1);
+    uiValueBox(4, 46, 236, 172, label1, value1, UI_WHITE, row == 0 && col == 0);
+    uiValueBox(244, 46, 476, 172, label2, value2, UI_WHITE, row == 0 && col == 1);
     drawButton(RESET_BUTTON, row == 1 && col == 0);
     drawButton(START_BUTTON, row == 1 && col == 1);
 }

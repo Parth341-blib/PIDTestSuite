@@ -18,7 +18,7 @@
 ┌──────────────────────────────────────────────────────┐
 │ Step 2: Lateral (Straight-Line) PID Tuning           │
 ├──────────────────────────────────────────────────────┤
-│ Menu → "3. DRIVE"                                    │
+│ Menu → "3. LATERAL"                                  │
 │ Clear 80 inches straight ahead, mark start with tape │
 │                                                      │
 │ Observation Buttons:                                 │
@@ -36,7 +36,7 @@
 ┌──────────────────────────────────────────────────────┐
 │ Step 3: Angular (Rotation) PID Tuning                │
 ├──────────────────────────────────────────────────────┤
-│ Menu → "2. TURN"                                     │
+│ Menu → "2. ANGULAR"                                  │
 │ Clear 4×4 foot area (robot spins in place)           │
 │                                                      │
 │ Observation Buttons: (Same as Step 2)                │
@@ -61,7 +61,7 @@
 │ they are already your tuned values.                  │
 │                                                      │
 │ Right?   → tap [START]                               │
-│ Wrong?   → tap the Drive or Turn box                 │
+│ Wrong?   → tap the Lateral or Angular box            │
 │            ±0.5 = big steps, ±0.1 = fine, then [SAVE]│
 │ Undo edits → [RESET]                                 │
 │ Leave    → B (runs nothing)                          │

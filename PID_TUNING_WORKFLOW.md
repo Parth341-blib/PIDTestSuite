@@ -64,7 +64,7 @@ The **SKIP** button (X) stops a test while the robot is moving, or skips it befo
 **Purpose**: Tune the kP and kD values for **lateral / straight-line movement**.
 
 ### What the test does:
-- Runs the robot forward and backward at various distances (12", 24", 48", 72")
+- Drives forward and then back to the start, twice for each distance: 24", 12", 48", 72"
 - Measures position accuracy (how far off the target it ends up)
 - Auto-classifies behavior based on trajectory:
   - **Overshoot**: Robot moves past the target
@@ -73,10 +73,10 @@ The **SKIP** button (X) stops a test while the robot is moving, or skips it befo
   - **Looks good**: Movement is smooth and accurate
 
 ### How to run:
-1. From the **Tuning Menu**, tap **"3. DRIVE"**
-2. Clear at least **80 inches** straight ahead of the robot. The longest drive is 72", and it can overshoot
+1. From the **Tuning Menu**, tap **"3. LATERAL"**
+2. Clear at least **80 inches** straight ahead of the robot. The longest drive is 72", and it can overshoot. Leave some room behind it too, because it drives back
 3. Mark the starting spot with tape and point the robot straight ahead
-4. Check the starting kP and kD on the input screen, then start. The robot runs up to **10 rounds** of 8 drives. Put it back on the tape mark after each drive
+4. Check the starting kP and kD on the input screen, then start. The robot runs up to **10 rounds** of 8 drives. It comes back by itself after each drive and starts the next one after 30 seconds, or when you tap **READY**. You only move it when the screen says **BACK ON TAPE**: between rounds, or if it ended more than about 3" or 5° off the mark
 5. After each round, tap the button that best describes what you saw
 6. The system will adjust kP and kD values based on your feedback
 7. Repeat until you tap **"LOOKS GOOD"**, which always ends tuning with the current values
@@ -98,7 +98,7 @@ If no round is accepted after 10 rounds, the tuner finishes on the best values i
 ### Final values:
 When the test completes, you'll see:
 ```
-=== DRIVE DONE ===
+=== LATERAL DONE ===
     kP X.XX         kD X.XX
 ```
 
@@ -133,7 +133,7 @@ These are only a guide, and your robot may need values outside them. This projec
   - **Looks good**: Rotation is smooth and accurate
 
 ### How to run:
-1. From the **Tuning Menu**, tap **"2. TURN"**
+1. From the **Tuning Menu**, tap **"2. ANGULAR"**
 2. Clear a **4-foot square area** around the robot (it will rotate in place)
 3. Check the starting kP and kD on the input screen, then start. The robot runs up to **10 rounds** of 7 turns
 4. After each round, tap what you saw (same 5 buttons as lateral tuning)
@@ -159,7 +159,7 @@ Angular tuning doesn't take kD below 15, or below the kD you started with if tha
 ### Final values:
 When the test completes, you'll see:
 ```
-=== TURN DONE ===
+=== ANGULAR DONE ===
     kP X.XX         kD X.XX
 ```
 
@@ -208,7 +208,7 @@ These are only a guide, and your robot may need values outside them.
 2. A screen shows the PID values in use now. If you tuned since the program started, these are already your tuned values:
    ```
    === PATH VALUES ===
-   [ Drive kP / kD ]  [ Turn kP / kD ]
+   [ Lateral kP/kD ]  [ Angular kP/kD ]
    [   3.5 / 10.2  ]  [  3.8 / 14.5  ]
    [     RESET     ]  [    START     ]
    ```
@@ -216,7 +216,7 @@ These are only a guide, and your robot may need values outside them.
 #### 📝 Checking your PID values:
 
 - **The values are right:** tap **START**.
-- **You need to change them**, for example because the program was restarted: tap the **Drive** or **Turn** box, set kP and then kD, then tap **START**.
+- **You need to change them**, for example because the program was restarted: tap the **Lateral** or **Angular** box, set kP and then kD, then tap **START**.
   - The buttons change the value by 0.5 or 0.1. **SAVE** keeps it and **CANCEL** keeps the old one.
 - **You want to drop your edits:** tap **RESET** (X). It brings back the values from before you opened this screen. Then tap **START**.
 - **You want to leave:** press B. No test runs and nothing changes.
@@ -246,7 +246,7 @@ These are only a guide, and your robot may need values outside them.
 The test displays:
 ```
 === PATH 7/7 RUN ===
-Drive error 1.2"    Turn error 2.1°
+Lateral error 1.2"    Angular error 2.1°
 ```
 
 Both are averages. The errors of each test and more details go to `/usd/combined_pid_val.csv`:

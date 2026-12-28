@@ -124,21 +124,20 @@ inline bool guidedLateralPIDTuning() {
 
 
 
-    // Drive test patterns — cycle through different distances each round
+    // Each test drives forward and then back to the start by itself
     struct DriveTest {
         float distance;   // inches
-        bool includeReverse;
         const char* desc;
     };
     DriveTest tests[] = {
-        {24, false, "24in fwd"},
-        {24, true,  "24in fwd+rev"},
-        {12, false, "12in short"},
-        {12, true,  "12in fwd+rev"},
-        {48, false, "48in fwd"},
-        {48, true,  "48in fwd+rev"},
-        {72, false, "72in fwd"},
-        {72, true,  "72in fwd+rev"},
+        {24, "24in and back"},
+        {24, "24in and back"},
+        {12, "12in and back"},
+        {12, "12in and back"},
+        {48, "48in and back"},
+        {48, "48in and back"},
+        {72, "72in and back"},
+        {72, "72in and back"},
     };
 
     // ─── HYBRID CLASSIFICATION: Error-Magnitude Weighting + Distance Stratification ───
@@ -308,17 +307,18 @@ inline bool guidedLateralPIDTuning() {
         handPushCheck();
     };
 
-    // Between sub-tests: reposition, then READY or SKIP. Returns true for SKIP.
-    // After a hand push somebody is holding the robot, so never auto-start then.
-    auto promptNextTest = [&](int next, bool afterPush) -> bool {
-        if (afterPush) uiPrepare("DRIVE", "BACK ON TAPE", UI_ORANGE);
+    // Between sub-tests: READY or SKIP. Returns true for SKIP. The next drive starts by
+    // itself, unless the robot has to be put back on the tape or somebody is holding it.
+    auto promptNextTest = [&](int next, bool afterPush, bool offTape) -> bool {
+        if (afterPush) uiPrepare("LATERAL", "BACK ON TAPE", UI_ORANGE);
         controller.print(0, 0, "Next: %s", tests[next].desc);
-        return waitReadyOrSkip(afterPush ? 0 : 30);
+        return waitReadyOrSkip(afterPush || offTape ? 0 : 30);
     };
     auto runDriveRound = [&](int round, double& outAvgErr, double& outMaxErr) {
         double totalErr = 0, maxErr = 0;
         double totalDrift = 0, maxDrift = 0;
         int errCount = 0;
+        double offX = 0, offY = 0, offAngle = 0;  // how far the start has moved since it was on the tape
         roundOscillationTests = 0;
         roundShortMoves = 0;
         roundLongMoves = 0;
@@ -342,15 +342,16 @@ inline bool guidedLateralPIDTuning() {
 
             if (skipNext) {
                 skipTest(round, t, "skipped before the drive");
-                skipNext = !lastTest && promptNextTest(t + 1, true);
+                skipNext = !lastTest && promptNextTest(t + 1, true, true);
+                offX = offY = offAngle = 0;
                 continue;
             }
 
             // Show which sub-test is running
             char title[16], bigText[16];
-            snprintf(title, sizeof(title), "DRIVE %d/%d", t + 1, NUM_TESTS);
+            snprintf(title, sizeof(title), "LATERAL %d/%d", t + 1, NUM_TESTS);
             snprintf(bigText, sizeof(bigText), "%.0f\"", test.distance);
-            uiMoving(title, NUM_TESTS, t, results, bigText, test.includeReverse ? "AND BACK" : "");
+            uiMoving(title, NUM_TESTS, t, results, bigText, "AND BACK");
             controller.print(0, 0, "R%d T%d/%d X=Skip", round, t + 1, NUM_TESTS);
             controller.print(1, 0, "%s", test.desc);
 
@@ -438,7 +439,8 @@ inline bool guidedLateralPIDTuning() {
             if (skipped) {
                 closeTrajFile(t);
                 skipTest(round, t, "stopped during the drive");
-                skipNext = !lastTest && promptNextTest(t + 1, true);
+                skipNext = !lastTest && promptNextTest(t + 1, true, true);
+                offX = offY = offAngle = 0;
                 continue;
             }
 
@@ -495,7 +497,7 @@ inline bool guidedLateralPIDTuning() {
             totalDrift += lateralDrift;
             if (lateralDrift > maxDrift) maxDrift = lateralDrift;
 
-            if (test.includeReverse) {
+            {
                 // Reverse move back to origin
                 lemlib::MoveToPointParams revParams;
                 revParams.forwards = false;
@@ -515,6 +517,9 @@ inline bool guidedLateralPIDTuning() {
                 if (!pushAfter) pros::delay(1000); // extra settle time
                 lemlib::Pose p2 = chassis.getPose();
                 double returnErr = std::sqrt(p2.x * p2.x + p2.y * p2.y);
+                offX += p2.x;
+                offY += p2.y;
+                offAngle += p2.theta;
                 if (pushAfter) {}  // stopped by SKIP: says nothing about the gains
                 else if (p2.y > 0.5) roundShortMoves++;       // reverse move: short means y > 0
                 else if (p2.y < -0.5) roundLongMoves++;
@@ -658,13 +663,15 @@ inline bool guidedLateralPIDTuning() {
 
             // Show sub-test result
             results[t] = fwdErr < 1.0;
-            if (lastTest) uiScreen(title);
+            // The robot is back at the start. Only ask for help if it ended too far off.
+            const bool offTape = std::hypot(offX, offY) > 3.0 || std::fabs(offAngle) > 5.0;
+            if (lastTest || !offTape) uiScreen(title);
             else uiScreen("BACK ON TAPE", UI_ORANGE);
             uiDots(NUM_TESTS, -1, results);
             snprintf(bigText, sizeof(bigText), "%.1f\"", fwdErr);
             char nextText[16] = "";
             if (!lastTest)
-                snprintf(nextText, sizeof(nextText), "%.0f\"%s", tests[t + 1].distance, tests[t + 1].includeReverse ? " +back" : "");
+                snprintf(nextText, sizeof(nextText), "%.0f\"", tests[t + 1].distance);
             uiStepResult(bigText, vote != LOOKS_GOOD ? VERDICT_WORDS[vote]
                                   : lateralDrift > 2.5 ? "DRIFTED" : results[t] ? VERDICT_WORDS[vote] : "CLOSE", results[t],
                          lastTest ? nullptr : nextText);
@@ -673,7 +680,8 @@ inline bool guidedLateralPIDTuning() {
             closeTrajFile(t);
 
             if (pushAfter) handPushCheck();
-            if (!lastTest) skipNext = promptNextTest(t + 1, pushAfter);
+            if (!lastTest) skipNext = promptNextTest(t + 1, pushAfter, offTape);
+            if (pushAfter || offTape) offX = offY = offAngle = 0;
         }
 
         // Aggregate results across all tests
@@ -716,15 +724,15 @@ inline bool guidedLateralPIDTuning() {
 
     // ─── WHAT TO PREPARE, THEN THE VALUES TO START WITH ─────────────
     controller.print(0, 0, "Lateral PID Tune");
-    if (!uiIntro("DRIVE", "CLEAR 7 FEET", 60)) return false;
+    if (!uiIntro("LATERAL", "CLEAR 7 FEET", 60)) return false;
 
-    bool start = uiValueScreen("DRIVE START VALUES", "kP", "kD",
+    bool start = uiValueScreen("LATERAL START VALUES", "kP", "kD",
         [&](int i, char* text, size_t size) { snprintf(text, size, "%.2f", i ? workingKD : workingKP); },
         [&](int i) {
             double& value = i ? workingKD : workingKP;
             const double before = value;
-            bool saved = i ? inputDecimal("Drive kD", 0.0, 60.0, value)
-                           : inputDecimal("Drive kP", 0.5, 15.0, value);
+            bool saved = i ? inputDecimal("Lateral kD", 0.0, 60.0, value)
+                           : inputDecimal("Lateral kP", 0.5, 15.0, value);
             if (!saved) return;
             char msg[64];
             snprintf(msg, sizeof(msg), "%s updated: %.2f (was %.2f)", i ? "kD" : "kP", value, before);
@@ -1614,7 +1622,7 @@ inline bool guidedLateralPIDTuning() {
     }
 
     // FINAL SCREEN
-    uiTuningDone("DRIVE", exited, workingKP, workingKD);
+    uiTuningDone("LATERAL", exited, workingKP, workingKD);
 
     controller.print(0, 0, "%s kP%.2f kD%.2f", exited ? "EXIT" : "DONE", workingKP, workingKD);
     controller.print(1, 0, exited ? "Values restored" : "Update drive.cpp!");

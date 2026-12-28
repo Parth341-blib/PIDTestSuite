@@ -36,8 +36,8 @@ inline void tuningMenu() {
     constexpr int NUM_BTNS = 7;
     const UIButton btns[NUM_BTNS] = {
         { 10,  44, 235,  86, UI_BLUE,   "1. IMU"},
-        {245,  44, 470,  86, UI_ORANGE, "2. TURN"},
-        { 10,  93, 235, 135, UI_GREEN,  "3. DRIVE"},
+        {245,  44, 470,  86, UI_ORANGE, "2. ANGULAR"},
+        { 10,  93, 235, 135, UI_GREEN,  "3. LATERAL"},
         {245,  93, 470, 135, 0xCC44FF,  "4. PATH"},
         { 10, 142, 235, 184, 0x44FFCC,  "5. HEALTH"},
         {245, 142, 470, 184, UI_RED,    "6. EXIT"},
@@ -154,11 +154,11 @@ inline void tuningMenu() {
                 {
                     // The bottom row stays free for the driving status
                     uiScreen("COPY INTO drive.cpp", UI_ORANGE);
-                    uiText(UI_MEDIUM, 10, 68, 100, UIAlign::LEFT, UI_WHITE, UI_BLACK, "TURN");
-                    uiText(UI_LARGE, 115, 62, 355, UIAlign::LEFT, UI_WHITE, UI_BLACK, "%.2f / %.2f",
+                    uiText(UI_MEDIUM, 10, 68, 119, UIAlign::LEFT, UI_WHITE, UI_BLACK, "ANGULAR");
+                    uiText(UI_LARGE, 150, 62, 320, UIAlign::RIGHT, UI_WHITE, UI_BLACK, "%.2f/%.2f",
                            angular_controller.kP, angular_controller.kD);
-                    uiText(UI_MEDIUM, 10, 132, 100, UIAlign::LEFT, UI_WHITE, UI_BLACK, "DRIVE");
-                    uiText(UI_LARGE, 115, 126, 355, UIAlign::LEFT, UI_WHITE, UI_BLACK, "%.2f / %.2f",
+                    uiText(UI_MEDIUM, 10, 132, 119, UIAlign::LEFT, UI_WHITE, UI_BLACK, "LATERAL");
+                    uiText(UI_LARGE, 150, 126, 320, UIAlign::RIGHT, UI_WHITE, UI_BLACK, "%.2f/%.2f",
                            lateral_controller.kP, lateral_controller.kD);
                 }
                 controller.print(0, 0, "A:%.1f/%.1f L:%.1f/%.1f",

@@ -207,7 +207,7 @@ inline bool guidedAngularPIDTuning() {
             if (afterPush) {
                 char target[24];
                 snprintf(target, sizeof(target), "TURN TO %.0f" UI_DEG, targets[next]);
-                uiPrepare("TURN", target);
+                uiPrepare("ANGULAR", target);
             }
             controller.print(0, 0, "Next: %s", turnDescs[next]);
             return waitReadyOrSkip(afterPush ? 0 : 10);
@@ -231,7 +231,7 @@ inline bool guidedAngularPIDTuning() {
             }
 
             char title[16], bigText[16];
-            snprintf(title, sizeof(title), "TURN %d/%d", s + 1, NUM_TURNS);
+            snprintf(title, sizeof(title), "ANGULAR %d/%d", s + 1, NUM_TURNS);
             snprintf(bigText, sizeof(bigText), "%.0f" UI_DEG, targets[s]);
             uiMoving(title, NUM_TURNS, s, results, bigText);
             controller.print(0, 0, "R%d T%d/%d X=Skip", round, s + 1, NUM_TURNS);
@@ -399,15 +399,15 @@ inline bool guidedAngularPIDTuning() {
 
     // ─── WHAT TO PREPARE, THEN THE VALUES TO START WITH ─────────────
     controller.print(0, 0, "Angular PID Tune");
-    if (!uiIntro("TURN", "ROOM TO SPIN", 30)) return false;
+    if (!uiIntro("ANGULAR", "ROOM TO SPIN", 30)) return false;
 
-    bool start = uiValueScreen("TURN START VALUES", "kP", "kD",
+    bool start = uiValueScreen("ANGULAR START VALUES", "kP", "kD",
         [&](int i, char* text, size_t size) { snprintf(text, size, "%.2f", i ? workingKD : workingKP); },
         [&](int i) {
             double& value = i ? workingKD : workingKP;
             const double before = value;
-            bool saved = i ? inputDecimal("Turn kD", 2.0, 30.0, value)
-                           : inputDecimal("Turn kP", 0.5, 10.0, value);
+            bool saved = i ? inputDecimal("Angular kD", 2.0, 30.0, value)
+                           : inputDecimal("Angular kP", 0.5, 10.0, value);
             if (!saved) return;
             char msg[64];
             snprintf(msg, sizeof(msg), "%s updated: %.2f (was %.2f)", i ? "kD" : "kP", value, before);
@@ -1203,7 +1203,7 @@ inline bool guidedAngularPIDTuning() {
     }
 
     // FINAL SCREEN
-    uiTuningDone("TURN", exited, workingKP, workingKD);
+    uiTuningDone("ANGULAR", exited, workingKP, workingKD);
 
     controller.print(0, 0, "%s kP%.2f kD%.2f", exited ? "EXIT" : "DONE", workingKP, workingKD);
     controller.print(1, 0, exited ? "Values restored" : "Update drive.cpp!");

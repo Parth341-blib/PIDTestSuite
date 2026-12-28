@@ -319,11 +319,15 @@ void playEverything() {
     play("imu-drift", drifting, {{"READY", "tap:READY", 99, 2500}, {"AGAIN", "tap:NEXT", 99}}, validateIMU);
     play("angular-exit", good, {{"READY", "tap:READY", 99, 2500}, {"START", "tap:START"},
                                 {"OF 10", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
-    play("lateral-skip", good, {{"READY", "tap:READY", 2, 2500}, {"START", "tap:START"}, {"DRIVE 1", "X", 1, 100},
+    Robot offTape = good;
+    offTape.driveError = 4;
+    play("lateral-off-tape", offTape, {{"READY", "tap:READY", 99, 2500}, {"START", "tap:START"},
+                                       {"OF 10", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
+    play("lateral-skip", good, {{"READY", "tap:READY", 2, 2500}, {"START", "tap:START"}, {"LATERAL 1", "X", 1, 100},
                                 {"PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
                                 {"READY", "tap:READY", 99, 2500}, {"OF 10", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
     // SKIP once while the robot moves, then once on the READY screen after the push check
-    play("angular-skip", good, {{"READY", "tap:READY", 1, 2500}, {"START", "tap:START"}, {"TURN 1", "X", 1, 100},
+    play("angular-skip", good, {{"READY", "tap:READY", 1, 2500}, {"START", "tap:START"}, {"ANGULAR 1", "X", 1, 100},
                                 {"PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
                                 {"READY", "tap:READY", 99, 2500}, {"OF 10", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
     play("combined-skip", good, {{"START", "tap:START"}, {"READY", "tap:READY", 1, 2500}, {"PATH 1/7", "X", 1, 600},

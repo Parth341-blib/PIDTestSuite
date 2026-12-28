@@ -5,8 +5,8 @@ An interactive PID tuner for VEX V5 robots that use [PROS](https://pros.cs.purdu
 The tools are:
 
 1. **IMU** (IMU validation): checks that the inertial sensor is mounted and reading correctly
-2. **TURN** (angular PID tuning): tunes turning
-3. **DRIVE** (lateral PID tuning): tunes driving straight
+2. **ANGULAR** (angular PID tuning): tunes turning
+3. **LATERAL** (lateral PID tuning): tunes driving straight
 4. **PATH** (combined validation): tests both sets of gains together
 5. **HEALTH**: battery and drive motor temperatures
 6. **PUSH CHECK**: you push the robot by hand and it tells you if the odom pod has a build problem ([PUSH_CHECK.md](PUSH_CHECK.md))

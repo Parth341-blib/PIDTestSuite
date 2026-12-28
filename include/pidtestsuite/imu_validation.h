@@ -37,7 +37,7 @@ inline bool validateIMU() {
     // Short names for the screen (testNames go to the log)
     const char* shortNames[5] = {"STILL", "MOTORS", "DRIVE", "TURNS", "SPINS"};
     const char* fixes[5] = {"Keep robot still and level", "Move IMU away from motors",
-                            "Mount the IMU tighter", "Tune TURN first", "Line up, then check mount"};
+                            "Mount the IMU tighter", "Tune ANGULAR first", "Line up, then check mount"};
 
     // While a test runs: what the person has to do, how far the heading drifted and a progress bar
     auto showRunning = [&](int testIdx, const char* todo, uint32_t color) {
