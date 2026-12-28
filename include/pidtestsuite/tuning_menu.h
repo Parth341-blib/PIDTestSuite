@@ -17,8 +17,7 @@ inline void returnToMenuCountdown() {
         int secLeft = 10 - (int)((pros::millis() - startTime) / 1000);
         if (secLeft <= 0) return;
         if (secLeft != shownSec) {
-            pros::screen::set_pen(0xFFFFFF);
-            uiPrint(TEXT_SMALL, 5, 223, "Returning to menu in %ds... | A, B or tap = now ", secLeft);
+            uiText(UI_SMALL, 10, 210, 460, UIAlign::CENTER, UI_GRAY, UI_BLACK, "tap to close  %d s", secLeft);
             controller.print(1, 0, "Menu in %ds | A=Skip | B=Back", secLeft);
             shownSec = secLeft;
         }
@@ -33,42 +32,37 @@ inline void returnToMenuCountdown() {
 }
 
 inline void tuningMenu() {
-    // 5 tools + EXIT in a 2-column grid, then PUSH CHECK across the bottom
+    // Six tools in a grid and EXIT below them. The order here is the number used in the
+    // switch below; `grid` says where each one is on the screen.
     constexpr int NUM_BTNS = 7;
-    UIButton btns[NUM_BTNS] = {
-        { 10,  60, 230,  92, 0x4488FF, "1. IMU VALIDATION",      "" },
-        {250,  60, 470,  92, 0xFF8800, "2. ANGULAR PID TUNING",  "" },
-        { 10, 102, 230, 134, 0x44CC44, "3. LATERAL PID TUNING",  "" },
-        {250, 102, 470, 134, 0xCC44FF, "4. COMBINED VALIDATION", "" },
-        { 10, 144, 230, 176, 0x44FFCC, "5. HEALTH CHECK",        "" },
-        {250, 144, 470, 176, 0xFF4444, "6. EXIT MENU",           "" },
-        { 10, 186, 470, 218, 0x2266AA, "7. PUSH CHECK: push the robot by hand to test the odom pod", "" },
+    const UIButton btns[NUM_BTNS] = {
+        { 10,   4, 157,  90, UI_CARD, "IMU",    ICON_SENSOR, UI_BLUE},
+        {167,   4, 313,  90, UI_CARD, "TURN",   ICON_TURN,   UI_AMBER},
+        {323,   4, 470,  90, UI_CARD, "DRIVE",  ICON_DRIVE,  UI_GREEN},
+        { 10,  98, 157, 184, UI_CARD, "PATH",   ICON_PATH,   0xB98CFF},
+        {323,  98, 470, 184, UI_CARD, "HEALTH", ICON_HEALTH, UI_RED},
+        {370, 192, 470, 235, UI_CARD, "EXIT"},
+        {167,  98, 313, 184, UI_CARD, "PUSH",   ICON_PUSH,   0x35D0C8},
     };
+    const int grid[3][3] = {{0, 1, 2}, {3, 6, 4}, {5, 5, 5}};
+    const int columns[3] = {3, 3, 1};
 
-    auto drawMenu = [&]() {
+    auto drawMenu = [&](int selected) {
+        pros::screen::set_eraser(UI_BLACK);
         pros::screen::erase();
-        pros::screen::set_pen(0xFFFFFF);
-        uiPrint(TEXT_MEDIUM, 5, 5, "=== TUNING & VALIDATION MENU ===");
-
-        // Show current PID values from both controllers
-        pros::screen::set_pen(0xFFFF00);
-        uiPrint(TEXT_SMALL, 5, 26,
-            "Angular: kP=%.2f kD=%.2f  |  Lateral: kP=%.2f kD=%.2f",
-            angular_controller.kP, angular_controller.kD,
-            lateral_controller.kP, lateral_controller.kD);
-        pros::screen::set_pen(0xAAAAAA);
-        uiPrint(TEXT_SMALL, 5, 41, "Tap a tool to run. You will return here when done.");
-
-        drawButtonArray(btns, NUM_BTNS);
-
-        pros::screen::set_pen(0x888888);
-        uiPrint(TEXT_SMALL, 5, 224, "Logs go to the SD card. Copy final PIDs into drive.cpp.");
+        for (int i = 0; i < NUM_BTNS; i++) drawButton(btns[i], i == selected);
+        // The gains in use now
+        uiText(UI_SMALL, 12, 203, 175, UIAlign::LEFT, UI_GRAY, UI_BLACK, "Turn %.2f / %.1f",
+               angular_controller.kP, angular_controller.kD);
+        uiText(UI_SMALL, 190, 203, 175, UIAlign::LEFT, UI_GRAY, UI_BLACK, "Drive %.2f / %.1f",
+               lateral_controller.kP, lateral_controller.kD);
     };
 
     // Controller navigation state
-    int selectedBtn = 0;  // Currently selected button (0-6)
+    int row = 0, col = 0;
+    int drawnBtn = -1;  // button drawn with the white border
     uint32_t lastNavTime = 0;
-    bool screenDirty = true;  // Dirty flag to minimize redraws
+    bool screenDirty = true;  // the whole menu has to be drawn again
     
     controller.print(0, 0, "Tuning Menu");
     controller.print(1, 0, "Navigate: U/D/L/R | A=Select | B=Exit");
@@ -78,47 +72,24 @@ inline void tuningMenu() {
         // Wait for button selection
         int choice = -1;
         while (choice == -1) {
-            // ─── SCREEN REDRAW (only when selection changes) ───
+            const int selectedBtn = grid[row][col];
             if (screenDirty) {
-                drawMenu();
-                
-                // Highlight selected button with a white border
-                pros::screen::set_pen(0xFFFFFF);
-                UIButton& selected = btns[selectedBtn];
-                drawButtonHighlight(selected);
-                
-                screenDirty = false;  // Mark screen as clean
+                drawMenu(selectedBtn);
+                screenDirty = false;
+            } else if (selectedBtn != drawnBtn) {
+                drawButton(btns[drawnBtn]);
+                drawButton(btns[selectedBtn], true);
             }
-            
-            // Controller display (always update)
-            controller.print(0, 0, "[%d] Tuning Menu", selectedBtn + 1);
-            controller.print(1, 0, "Sel: %s", selectedBtn < 6 ? btns[selectedBtn].label1 : "PUSH CHECK");
+            drawnBtn = selectedBtn;
 
-            // Handle controller navigation (3x2 grid + bottom row)
-            uint32_t now = pros::millis();
-            if (now - lastNavTime > 120) {  // 120ms debounce
-                int prevBtn = selectedBtn;
-                if (controller.get_digital(DIGITAL_UP)) {
-                    selectedBtn = (selectedBtn > 1) ? selectedBtn - 2 : selectedBtn;
-                    lastNavTime = now;
-                } else if (controller.get_digital(DIGITAL_DOWN)) {
-                    selectedBtn = (selectedBtn < 4) ? selectedBtn + 2 : 6;
-                    lastNavTime = now;
-                } else if (controller.get_digital(DIGITAL_LEFT)) {
-                    selectedBtn = (selectedBtn % 2 == 1) ? selectedBtn - 1 : selectedBtn;
-                    lastNavTime = now;
-                } else if (controller.get_digital(DIGITAL_RIGHT)) {
-                    selectedBtn = (selectedBtn % 2 == 0 && selectedBtn < 6) ? selectedBtn + 1 : selectedBtn;
-                    lastNavTime = now;
-                }
-                if (selectedBtn != prevBtn) {
-                    screenDirty = true;
-                }
-            }
+            controller.print(0, 0, "Tuning Menu    ");
+            controller.print(1, 0, "A: %s      ", btns[selectedBtn].label);
+
+            navigateButtons(row, col, columns, 3, lastNavTime);
             
             // Handle A button (select)
             if (controller.get_digital_new_press(DIGITAL_A)) {
-                choice = selectedBtn;
+                choice = grid[row][col];
             }
             
             // Handle B button (exit)
@@ -129,10 +100,9 @@ inline void tuningMenu() {
             // Handle touchscreen
             int touchChoice = detectButtonPress(btns, NUM_BTNS);
             if (touchChoice != -1) {
-                if (selectedBtn != touchChoice) {
-                    selectedBtn = touchChoice;
-                    screenDirty = true;
-                }
+                for (int r = 0; r < 3; r++)
+                    for (int c = 0; c < columns[r]; c++)
+                        if (grid[r][c] == touchChoice) { row = r; col = c; }
                 choice = touchChoice;
             }
             
@@ -144,32 +114,28 @@ inline void tuningMenu() {
             case 0:
                 // IMU Validation
                 controller.print(0, 0, "Running IMU Valid");
-                validateIMU();
-                returnToMenuCountdown();
+                if (validateIMU()) returnToMenuCountdown();
                 screenDirty = true;  // Refresh menu when returning
                 break;
 
             case 1:
                 // Angular PID Tuning
                 controller.print(0, 0, "Running Angular");
-                guidedAngularPIDTuning();
-                returnToMenuCountdown();
+                if (guidedAngularPIDTuning()) returnToMenuCountdown();
                 screenDirty = true;  // Refresh menu when returning
                 break;
 
             case 2:
                 // Lateral PID Tuning
                 controller.print(0, 0, "Running Lateral");
-                guidedLateralPIDTuning();
-                returnToMenuCountdown();
+                if (guidedLateralPIDTuning()) returnToMenuCountdown();
                 screenDirty = true;  // Refresh menu when returning
                 break;
 
             case 3:
                 // Combined PID Validation
                 controller.print(0, 0, "Running Combined");
-                combinedPIDValidation();
-                returnToMenuCountdown();
+                if (combinedPIDValidation()) returnToMenuCountdown();
                 screenDirty = true;  // Refresh menu when returning
                 break;
 
@@ -194,34 +160,19 @@ inline void tuningMenu() {
             case 5:
                 // EXIT — show final PID values from both controllers
                 running = false;
-                pros::screen::erase();
-                pros::screen::set_pen(0x44CC44);
-                uiPrint(TEXT_MEDIUM, 5, 10, "=== CURRENT PID VALUES (in RAM) ===");
-                pros::screen::set_pen(0xFFFF00);
-                uiPrint(TEXT_MEDIUM, 5, 40,
-                    "Angular:  kP = %.2f   kD = %.2f",
-                    angular_controller.kP, angular_controller.kD);
-                uiPrint(TEXT_MEDIUM, 5, 65,
-                    "Lateral:  kP = %.2f   kD = %.2f",
-                    lateral_controller.kP, lateral_controller.kD);
-                pros::screen::set_pen(0xFFFFFF);
-                uiPrint(TEXT_SMALL, 5, 100,
-                    "Angular kD/kP ratio: %.1f   Lateral kD/kP ratio: %.1f",
-                    angular_controller.kD / angular_controller.kP,
-                    lateral_controller.kD / lateral_controller.kP);
-                pros::screen::set_pen(0xFF8800);
-                uiPrint(TEXT_SMALL, 5, 125,
-                    "These values are in RAM only - lost on power cycle!");
-                pros::screen::set_pen(0xFFFFFF);
-                uiPrint(TEXT_SMALL, 5, 148,
-                    "To keep them, update drive.cpp:");
-                uiPrint(TEXT_SMALL, 5, 165,
-                    "  angular_controller: kP=%.2f, kD=%.2f",
-                    angular_controller.kP, angular_controller.kD);
-                uiPrint(TEXT_SMALL, 5, 182,
-                    "  lateral_controller: kP=%.2f, kD=%.2f",
-                    lateral_controller.kP, lateral_controller.kD);
-                uiPrint(TEXT_SMALL, 5, 202, "Menu closed. You can drive now.");
+                {
+                    // The last 25 pixels stay free for the driving status row
+                    uiScreen("Copy into drive.cpp");
+                    char value[24];
+                    const char* names[4] = {"Turn kP", "Turn kD", "Drive kP", "Drive kD"};
+                    const double values[4] = {angular_controller.kP, angular_controller.kD,
+                                              lateral_controller.kP, lateral_controller.kD};
+                    for (int i = 0; i < 4; i++) {
+                        int x = i % 2 ? 245 : 10, y = i < 2 ? 34 : 124;
+                        snprintf(value, sizeof(value), "%.2f", values[i]);
+                        uiValueBox(x, y, x + 225, y + 84, names[i], value);
+                    }
+                }
                 controller.print(0, 0, "A:%.1f/%.1f L:%.1f/%.1f",
                     angular_controller.kP, angular_controller.kD,
                     lateral_controller.kP, lateral_controller.kD);

@@ -15,6 +15,12 @@
 #include <string>
 #include <vector>
 
+// brain_ui.h draws its own letters, so it tells the preview what it wrote and where.
+namespace preview {
+void textDrawn(int boxX, int boxY, int boxW, int boxH, int inkX, int inkW, uint32_t back, const char* text);
+}
+#define UI_TEXT_DRAWN(...) preview::textDrawn(__VA_ARGS__)
+
 namespace pros {
 
 enum text_format_e_t { E_TEXT_SMALL = 0, E_TEXT_MEDIUM, E_TEXT_LARGE, E_TEXT_MEDIUM_CENTER, E_TEXT_LARGE_CENTER };
@@ -41,6 +47,7 @@ void erase_rect(int x0, int y0, int x1, int y1);
 void draw_circle(int x, int y, int radius);
 void fill_circle(int x, int y, int radius);
 void print(text_format_e_t size, int x, int y, const char* fmt, ...) __attribute__((format(printf, 4, 5)));
+uint32_t copy_area(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint32_t* buf, int32_t stride);
 screen_touch_status_s_t touch_status();
 }  // namespace screen
 

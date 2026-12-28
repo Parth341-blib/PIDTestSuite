@@ -45,6 +45,7 @@ struct Robot {
     double motorTemp = 31;
     float turnError = 0.6f, driveError = 0.4f;  // how far from the target a move ends
     double imuOffset = 0.02;
+    double imuDrift = 0;  // degrees per second
     bool pushed = false, podStuck = false;  // hand-push check: robot is rolled back and forth
 } robot;
 
@@ -101,7 +102,7 @@ void pros::delay(uint32_t ms) {
 int pros::battery::get_voltage() { return robot.batteryMv; }
 double pros::battery::get_capacity() { return robot.batteryPct; }
 double pros::Motor::get_temperature() const { return robot.motorTemp; }
-double pros::IMU::get_heading() const { return std::fmod(chassis.getPose().theta + robot.imuOffset + 360.0, 360.0); }
+double pros::IMU::get_heading() const { return std::fmod(chassis.getPose().theta + robot.imuOffset + robot.imuDrift * clockMs / 1000 + 360.0, 360.0); }
 static double pushedInches() { return robot.pushed ? 20 * std::sin(clockMs / 1500.0) : 0; }
 std::vector<double> pros::MotorGroup::get_position_all() const {
     double degrees = pushedInches() / (M_PI * 3.25) * (600.0 / 450) * 360;
@@ -237,7 +238,7 @@ void tick() {
     waitingStep = -1;
 }
 
-void play(const char* name, Robot r, std::vector<Step> script, void (*tool)()) {
+void play(const char* name, Robot r, std::vector<Step> script, std::function<void()> tool) {
     scenarioName = name;
     robot = r;
     steps = std::move(script);
@@ -269,61 +270,64 @@ void playEverything() {
     warm.batteryPct = 42; warm.motorTemp = 44;
 
     std::vector<Step> menu;
-    for (const char* key : {"DOWN", "DOWN", "DOWN", "UP", "DOWN", "UP", "RIGHT", "UP", "UP", "UP", "LEFT"}) menu.push_back({"MENU ===", key});
-    menu.push_back({"MENU ===", "tap:EXIT"});
+    for (const char* key : {"DOWN", "DOWN", "DOWN", "UP", "DOWN", "UP", "RIGHT", "UP", "UP", "UP", "LEFT"}) menu.push_back({"HEALTH", key});
+    menu.push_back({"HEALTH", "tap:EXIT"});
     play("menu", good, menu, [] { tuningMenu(); drawDriveStatus(-12.34, 104.5, -123.45, 78.7); });
 
     for (auto& h : {std::pair<const char*, Robot>{"health-good", good}, {"health-warm", warm}, {"health-bad", bad}})
-        play(h.first, h.second, {{"exit", "B", 1, 2000}}, robotHealthCheck);
+        play(h.first, h.second, {{"tap to close", "B", 1, 2000}}, robotHealthCheck);
 
     Robot push = good, stuck = good;
     push.pushed = stuck.pushed = stuck.podStuck = true;
-    play("push-check-idle", good, {{"HAND-PUSH", "B", 1, 3000}}, [] { handPushCheck(); });
-    play("push-check-pass", push, {{"HAND-PUSH", "X", 1, 9000}, {"HAND-PUSH", "tap:DONE", 1, 9000}}, [] { handPushCheck(); });
-    play("push-check-fail", stuck, {{"HAND-PUSH", "tap:DONE", 1, 9000}}, [] { handPushCheck(); });
+    play("push-check-idle", good, {{"PUSH", "B", 1, 3000}}, [] { handPushCheck(); });
+    play("push-check-pass", push, {{"PUSH", "X", 1, 9000}, {"PUSH", "tap:DONE", 1, 9000}}, [] { handPushCheck(); });
+    play("push-check-fail", stuck, {{"PUSH", "tap:DONE", 1, 9000}}, [] { handPushCheck(); });
 
-    play("number-input", good, {{"Enter", "tap:INC"}, {"Enter", "tap:-0.1"}, {"Enter", "UP"}, {"Enter", "RIGHT", 3},
-                                {"Enter", "A"}, {"Enter", "DOWN"}, {"Enter", "tap:CONFIRM"}},
+    play("number-input", good, {{"SAVE", "tap:+0.1"}, {"SAVE", "tap:-0.1"}, {"SAVE", "UP"}, {"SAVE", "RIGHT", 3},
+                                {"SAVE", "A"}, {"SAVE", "DOWN"}, {"SAVE", "tap:SAVE"}},
          [] { double v = 4.5; inputDecimal("Angular kP", 0.5, 10.0, v); });
 
     for (auto& r : {std::pair<const char*, Robot>{"good", good}, {"bad", bad}}) {
         std::string tag = r.first;
         play(("imu-" + tag).c_str(), r.second,
-             {{"READY", "tap:READY", 99, 2500}, {"RE-RUN", "tap:RE-RUN", 2}, {"RE-RUN", "LEFT"}, {"RE-RUN", "tap:NEXT", 99}}, validateIMU);
+             {{"READY", "tap:READY", 99, 2500}, {"AGAIN", "tap:AGAIN", 2}, {"AGAIN", "LEFT"}, {"AGAIN", "tap:NEXT", 99}}, validateIMU);
         play(("angular-" + tag).c_str(), r.second,
-             {{"READY", "tap:READY", 999, 2500}, {"PID INPUT", "RIGHT"}, {"PID INPUT", "DOWN"}, {"PID INPUT", "LEFT"},
-              {"PID INPUT", "tap:START"},
-              {"Applying", "RIGHT", 2, 2000}, {"Applying", "UP"}, {"Applying", "tap:OVER"}, {"Applying", "tap:UNDER", 1, 2000},
-              {"Applying", "tap:OSCIL", 1, 2000}, {"Applying", "tap:LOOKS", 99, 2000}}, guidedAngularPIDTuning);
+             {{"READY", "tap:READY", 999, 2500}, {"START", "RIGHT"}, {"START", "DOWN"}, {"START", "LEFT"},
+              {"START", "tap:START"},
+              {"TOO FAR", "RIGHT", 2, 2000}, {"TOO FAR", "UP"}, {"TOO FAR", "tap:TOO FAR"}, {"TOO FAR", "tap:SHORT", 1, 2000},
+              {"TOO FAR", "tap:WOBBLES", 1, 2000}, {"TOO FAR", "tap:GOOD", 99, 2000}}, guidedAngularPIDTuning);
         play(("lateral-" + tag).c_str(), r.second,
-             {{"READY", "tap:READY", 999, 2500}, {"PID INPUT", "RIGHT"}, {"PID INPUT", "DOWN"}, {"PID INPUT", "LEFT"},
-              {"PID INPUT", "tap:START"},
-              {"Applying", "RIGHT", 2, 2000}, {"Applying", "UP"}, {"Applying", "tap:OVER"}, {"Applying", "tap:UNDER", 1, 2000},
-              {"Applying", "tap:OSCIL", 1, 2000}, {"Applying", "tap:LOOKS", 99, 2000}}, guidedLateralPIDTuning);
+             {{"READY", "tap:READY", 999, 2500}, {"START", "RIGHT"}, {"START", "DOWN"}, {"START", "LEFT"},
+              {"START", "tap:START"},
+              {"TOO FAR", "RIGHT", 2, 2000}, {"TOO FAR", "UP"}, {"TOO FAR", "tap:TOO FAR"}, {"TOO FAR", "tap:SHORT", 1, 2000},
+              {"TOO FAR", "tap:WOBBLES", 1, 2000}, {"TOO FAR", "tap:GOOD", 99, 2000}}, guidedLateralPIDTuning);
         play(("combined-" + tag).c_str(), r.second,
-             {{"VALUES INPUT", "RIGHT"}, {"VALUES INPUT", "DOWN"}, {"VALUES INPUT", "LEFT"}, {"VALUES INPUT", "tap:CONFIRM"},
+             {{"START", "RIGHT"}, {"START", "DOWN"}, {"START", "LEFT"}, {"START", "tap:START"},
               {"READY", "tap:READY", 99, 2500}}, combinedPIDValidation);
     }
-    play("angular-exit", good, {{"READY", "tap:READY", 99, 2500}, {"PID INPUT", "tap:START"},
-                                {"Applying", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
-    play("lateral-skip", good, {{"READY", "tap:READY", 2, 2500}, {"PID INPUT", "tap:START"}, {"WATCH", "X", 1, 100},
-                                {"HAND-PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
-                                {"READY", "tap:READY", 99, 2500}, {"Applying", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
+    Robot drifting = bad;
+    drifting.imuDrift = 0.4;
+    play("imu-drift", drifting, {{"READY", "tap:READY", 99, 2500}, {"AGAIN", "tap:NEXT", 99}}, validateIMU);
+    play("angular-exit", good, {{"READY", "tap:READY", 99, 2500}, {"START", "tap:START"},
+                                {"TOO FAR", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
+    play("lateral-skip", good, {{"READY", "tap:READY", 2, 2500}, {"START", "tap:START"}, {"DRIVE  1", "X", 1, 100},
+                                {"PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
+                                {"READY", "tap:READY", 99, 2500}, {"TOO FAR", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
     // SKIP once while the robot moves, then once on the READY screen after the push check
-    play("angular-skip", good, {{"READY", "tap:READY", 1, 2500}, {"PID INPUT", "tap:START"}, {"Running:", "X", 1, 100},
-                                {"HAND-PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
-                                {"READY", "tap:READY", 99, 2500}, {"Applying", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
-    play("combined-skip", good, {{"VALUES INPUT", "tap:CONFIRM"}, {"READY", "tap:READY", 1, 2500}, {"Running...", "X", 1, 600},
-                                 {"HAND-PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
+    play("angular-skip", good, {{"READY", "tap:READY", 1, 2500}, {"START", "tap:START"}, {"TURN  1", "X", 1, 100},
+                                {"PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
+                                {"READY", "tap:READY", 99, 2500}, {"TOO FAR", "tap:EXIT", 1, 2000}}, guidedAngularPIDTuning);
+    play("combined-skip", good, {{"START", "tap:START"}, {"READY", "tap:READY", 1, 2500}, {"hands off", "X", 1, 600},
+                                 {"PUSH", "tap:DONE", 99, 2500}, {"READY", "tap:SKIP", 1, 2500},
                                  {"READY", "tap:READY", 99, 2500}}, combinedPIDValidation);
-    play("combined-skip-all", good, {{"VALUES INPUT", "tap:CONFIRM"}, {"HAND-PUSH", "tap:DONE", 99, 2500},
+    play("combined-skip-all", good, {{"START", "tap:START"}, {"PUSH", "tap:DONE", 99, 2500},
                                      {"SKIP", "tap:SKIP", 99, 2500}}, combinedPIDValidation);
-    play("imu-skip", good, {{"HAND-PUSH", "tap:DONE", 99, 2500},
-                            {"HOLD ROBOT! Motors", "X", 1, 1500}, {"robot up with the SAME", "tap:READY", 1, 2500},
-                            {"PREPARE FOR TEST 4", "tap:SKIP", 1, 2500}, {"READY", "tap:READY", 99, 2500},
-                            {"RE-RUN", "tap:NEXT", 99}}, validateIMU);
-    play("lateral-exit", good, {{"READY", "tap:READY", 99, 2500}, {"PID INPUT", "tap:START"},
-                                {"Applying", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
+    play("imu-skip", good, {{"PUSH", "tap:DONE", 99, 2500},
+                            {"HOLD TIGHT", "X", 1, 1500}, {"ON THE TAPE", "tap:READY", 1, 2500},
+                            {"IMU 4/5  TURNS", "tap:SKIP", 1, 2500}, {"READY", "tap:READY", 99, 2500},
+                            {"AGAIN", "tap:NEXT", 99}}, validateIMU);
+    play("lateral-exit", good, {{"READY", "tap:READY", 99, 2500}, {"START", "tap:START"},
+                                {"TOO FAR", "tap:EXIT", 1, 2000}}, guidedLateralPIDTuning);
 }
 
 int shots(const std::string& folder) {

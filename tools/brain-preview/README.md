@@ -38,5 +38,6 @@ yours there when you add a screen.
 
 - The robot is pretend. Every move ends close to its target, so the numbers on
   screen mean nothing about your real gains.
-- The font is close to the brain's own, not identical. A pixel or two may differ.
+- The tools draw their own letters, so those match the brain. Text printed with
+  `pros::screen::print` uses a font that is only close to the brain's own.
 - It cannot catch problems in motors, sensors, wiring or the SD card.

@@ -142,31 +142,31 @@ inline bool medianReading(double* values, int count, double& out) {
 
 inline const char* podStatusName(PodStatus s) {
     switch (s) {
-        case PodStatus::WAITING:            return "PUSH THE ROBOT";
+        case PodStatus::WAITING:            return "PUSH IT";
         case PodStatus::OK:                 return "POD OK";
-        case PodStatus::STOPPED:            return "POD NOT MOVING";
-        case PodStatus::BACKWARDS:          return "POD COUNTS BACKWARDS";
-        case PodStatus::READS_LOW:          return "POD READS TOO LOW";
-        case PodStatus::READS_HIGH:         return "POD READS TOO HIGH";
-        case PodStatus::WHEELS_NOT_TURNING: return "DRIVE WHEELS NOT TURNING";
-        case PodStatus::POD_UNPLUGGED:      return "POD SENSOR UNPLUGGED";
-        case PodStatus::DRIVE_UNPLUGGED:    return "DRIVE MOTORS UNPLUGGED";
+        case PodStatus::STOPPED:            return "POD STUCK";
+        case PodStatus::BACKWARDS:          return "POD BACKWARDS";
+        case PodStatus::READS_LOW:          return "POD TOO LOW";
+        case PodStatus::READS_HIGH:         return "POD TOO HIGH";
+        case PodStatus::WHEELS_NOT_TURNING: return "WHEELS STUCK";
+        case PodStatus::POD_UNPLUGGED:      return "POD UNPLUGGED";
+        case PodStatus::DRIVE_UNPLUGGED:    return "MOTOR UNPLUGGED";
     }
     return "";
 }
 
-// One line on what to look at. Kept under 60 characters to fit the screen.
+// One line on what to look at. Kept under 40 characters to fit the screen.
 inline const char* podStatusHint(PodStatus s) {
     switch (s) {
-        case PodStatus::WAITING:            return "Roll it forward 1-2 ft, then back 1-2 ft.";
-        case PodStatus::OK:                 return "Pod and drive wheels agree. Keep going.";
-        case PodStatus::STOPPED:            return "Is the pod on the floor? Check wheel, shaft and screws.";
-        case PodStatus::BACKWARDS:          return "Flip the sign of the rotation port in drive.cpp.";
-        case PodStatus::READS_LOW:          return "Pod slips, or wheel size/drive rpm in code is wrong.";
-        case PodStatus::READS_HIGH:         return "Drive slips, or wheel size/drive rpm in code is wrong.";
-        case PodStatus::WHEELS_NOT_TURNING: return "Keep all wheels on the floor. Check the drive gears.";
-        case PodStatus::POD_UNPLUGGED:      return "Check the rotation sensor cable and port number.";
-        case PodStatus::DRIVE_UNPLUGGED:    return "Check the drive motor cables and port numbers.";
+        case PodStatus::WAITING:            return "Roll it 1-2 ft forward, then back";
+        case PodStatus::OK:                 return "Keep going";
+        case PodStatus::STOPPED:            return "Pod on the floor? Check its wheel";
+        case PodStatus::BACKWARDS:          return "Flip its port sign in drive.cpp";
+        case PodStatus::READS_LOW:          return "Pod slips, or wrong wheel size";
+        case PodStatus::READS_HIGH:         return "Drive slips, or wrong wheel size";
+        case PodStatus::WHEELS_NOT_TURNING: return "All wheels down? Check drive gears";
+        case PodStatus::POD_UNPLUGGED:      return "Check its cable and port";
+        case PodStatus::DRIVE_UNPLUGGED:    return "Check drive cables and ports";
     }
     return "";
 }

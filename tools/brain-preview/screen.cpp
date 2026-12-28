@@ -282,4 +282,38 @@ void print(text_format_e_t size, int x, int y, const char* fmt, ...) {
     version++;
 }
 
+uint32_t copy_area(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint32_t* buf, int32_t stride) {
+    if (x0 < 0 || y0 < 0 || x1 >= WIDTH || y1 >= HEIGHT) report("a picture runs off the screen");
+    for (int y = y0; y <= y1; y++)
+        for (int x = x0; x <= x1; x++) put(x, y, buf[(y - y0) * stride + x - x0]);
+    version++;
+    return 1;
+}
+
 }  // namespace pros::screen
+
+// brain_ui.h calls this after every text. The box is redrawn as a whole, the ink is only
+// as wide as the letters.
+void preview::textDrawn(int boxX, int boxY, int boxW, int boxH, int inkX, int inkW, uint32_t back, const char* raw) {
+    std::string text(raw);
+    for (size_t i = 0; (i = text.find('\x7F', i)) != std::string::npos;) text.replace(i, 1, "deg");
+    for (unsigned char c : text)
+        if (c >= 0x80) report("text " + quoted(text) + " has characters the font does not have");
+    if (inkX < boxX || inkX + inkW > boxX + boxW) report("text " + quoted(text) + " is cut off");
+    if (boxY + boxH > HEIGHT || boxX < 0 || boxY < 0 || boxX + boxW > WIDTH) report("text " + quoted(text) + " runs off the screen");
+    Box box = {boxX, boxY, boxX + boxW - 1, boxY + boxH - 1};
+    for (size_t i = 0; i < texts.size();) {
+        if (box.contains(texts[i].box)) { texts.erase(texts.begin() + i); continue; }
+        if (collides(box, texts[i].box)) report("text " + quoted(text) + " covers part of " + quoted(texts[i].text));
+        i++;
+    }
+    uint32_t behind = 0;
+    for (const Fill& f : fills) {
+        if (f.box.contains(box)) behind = f.color;
+        else if (collides(f.box, box)) report("text " + quoted(text) + " crosses the edge of a button or bar");
+    }
+    if (behind != back) report("text " + quoted(text) + " has a box of the wrong color behind it");
+    // The ink box leaves out the empty strip above and below the letters
+    if (!text.empty()) texts.push_back({{inkX, boxY + boxH / 7, inkX + std::max(1, inkW) - 1, boxY + boxH - boxH / 7}, text});
+    version++;
+}

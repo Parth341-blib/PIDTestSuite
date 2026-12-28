@@ -132,8 +132,8 @@ inline void logPushCheck(const PodMonitor& monitor) {
 
 // Runs the check until the operator taps DONE (or presses A or B).
 inline PodVerdict handPushCheck() {
-    UIButton btnRestart = { 10, 195, 160, 230, 0x4488FF, "RESTART", "(X)"};
-    UIButton btnDone    = {320, 195, 470, 230, 0x44CC44, "DONE",    "(A)"};
+    UIButton btnRestart = { 10, 184, 150, 232, UI_CARD,  "RESTART"};
+    UIButton btnDone    = {330, 184, 470, 232, UI_GREEN, "DONE"};
 
     LooseDrive loose;
     TapReader taps;
@@ -149,12 +149,9 @@ inline PodVerdict handPushCheck() {
     controller.get_digital_new_press(DIGITAL_B);
     controller.get_digital_new_press(DIGITAL_X);
 
-    pros::screen::erase();
-    pros::screen::set_pen(0xFFFFFF);
-    uiPrint(TEXT_MEDIUM, 5, 2, "=== HAND-PUSH ODOM CHECK ===");
-    pros::screen::set_pen(0xFFFF00);
-    uiPrint(TEXT_SMALL, 5, 24, "Motors are loose. Push the robot forward and back by hand.");
-    uiPrint(TEXT_SMALL, 5, 39, "Keep all wheels on the floor and do not hit anything.");
+    uiScreen("PUSH", "motors are loose");
+    uiText(UI_SMALL, 10, 122, 80, UIAlign::LEFT, UI_GRAY, UI_BLACK, "Forward");
+    uiText(UI_SMALL, 10, 150, 80, UIAlign::LEFT, UI_GRAY, UI_BLACK, "Back");
     drawButton(btnRestart);
     drawButton(btnDone);
 
@@ -180,33 +177,20 @@ inline PodVerdict handPushCheck() {
             // Once something failed, keep showing it even if the pod recovers.
             PodStatus shown = (verdict == PodVerdict::FAIL && status == PodStatus::OK)
                                   ? monitor.firstFault() : status;
-            uint32_t color = verdict == PodVerdict::FAIL ? 0xCC2222
-                           : status == PodStatus::WAITING ? 0x555555 : 0x228822;
+            uint32_t color = verdict == PodVerdict::FAIL ? UI_RED
+                           : status == PodStatus::WAITING ? UI_WHITE : UI_GREEN;
+            uiText(UI_LARGE, 10, 30, 460, UIAlign::CENTER, color, UI_BLACK, "%s",
+                   verdict == PodVerdict::PASS ? "POD WORKS" : podStatusName(shown));
+            uiText(UI_SMALL, 10, 88, 460, UIAlign::CENTER, UI_GRAY, UI_BLACK, "%s",
+                   verdict == PodVerdict::PASS ? "Good to tune" : podStatusHint(shown));
 
-            pros::screen::set_pen(color);
-            pros::screen::fill_rect(5, 58, 475, 86);
-            // Text is drawn on the eraser color, so match it to the banner.
-            pros::screen::set_eraser(color);
-            pros::screen::set_pen(0xFFFFFF);
-            uiPrint(TEXT_MEDIUM, 12, 62, "%s",
-                verdict == PodVerdict::PASS ? "PASS - POD IS WORKING" : podStatusName(shown));
-            pros::screen::set_eraser(0x000000);
+            // How much good travel there was each way, out of what is needed to pass
+            drawProgressBar(96, 126, 374, 14, (int)(monitor.forwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN), UI_GREEN);
+            drawProgressBar(96, 154, 374, 14, (int)(monitor.backwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN), UI_GREEN);
 
-            uiPrint(TEXT_SMALL, 5, 90, "%-60s",
-                verdict == PodVerdict::PASS ? "Good to tune. Tap DONE." : podStatusHint(shown));
-            uiPrint(TEXT_SMALL, 5, 110, "Drive wheels: %7.1f in     Odom pod: %7.1f in   ",
-                wheelIn - wheelZero, podIn - podZero);
-
-            int fwdPct = std::min(100, (int)(monitor.forwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN));
-            int backPct = std::min(100, (int)(monitor.backwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN));
-            uiPrint(TEXT_SMALL, 5, 130, "Forward");
-            drawProgressBar(80, 133, 390, 10, fwdPct, 0x44CC44, 0x333333);
-            pros::screen::set_pen(0xFFFFFF);
-            uiPrint(TEXT_SMALL, 5, 148, "Back");
-            drawProgressBar(80, 151, 390, 10, backPct, 0x44CC44, 0x333333);
-
-            pros::screen::set_pen(monitor.faultCount() ? (uint32_t)0xFF4444 : (uint32_t)0xAAAAAA);
-            uiPrint(TEXT_SMALL, 5, 168, "Problems seen: %d   ", monitor.faultCount());
+            // Wheels and pod should show the same distance
+            uiText(UI_SMALL, 160, 186, 160, UIAlign::CENTER, UI_GRAY, UI_BLACK, "wheels %.1f\"", wheelIn - wheelZero);
+            uiText(UI_SMALL, 160, 210, 160, UIAlign::CENTER, UI_GRAY, UI_BLACK, "pod %.1f\"", podIn - podZero);
 
             controller.print(0, 0, "%-15s",
                 verdict == PodVerdict::PASS ? "POD OK   A=Done"
@@ -236,8 +220,7 @@ inline PodVerdict handPushCheck() {
 }
 
 // ─── SKIP BUTTON ──────────────────────────────────────────────────────────
-// Same place on every screen, and away from READY so they are not mixed up.
-inline const UIButton SKIP_BUTTON = {190, 200, 325, 235, 0xCC2222, "SKIP (X)", "push by hand"};
+// SKIP_BUTTON itself is in brain_ui.h.
 
 // Watches for SKIP while the robot is driving. Create one per motion.
 class SkipWatcher {
@@ -273,9 +256,8 @@ private:
 
 // Asks READY or SKIP before the robot drives. Returns true for SKIP.
 // With autoStartSec = 0 it waits for an answer, however long that takes.
-inline bool waitReadyOrSkip(int yPos, const char* message, int autoStartSec) {
-    UIButton btnReady = {340, 200, 475, 235, 0x44CC44, "READY (A)", ""};
-    drawButton(btnReady);
+inline bool waitReadyOrSkip(int autoStartSec) {
+    drawButton(READY_BUTTON);
     drawButton(SKIP_BUTTON);
 
     controller.get_digital_new_press(DIGITAL_A);
@@ -290,12 +272,7 @@ inline bool waitReadyOrSkip(int yPos, const char* message, int autoStartSec) {
         if (autoStartSec == 0) secLeft = 0;
         if (secLeft != shownSec) {
             shownSec = secLeft;
-            pros::screen::set_pen(0xFFFFFF);
-            if (autoStartSec > 0) {
-                uiPrint(TEXT_MEDIUM, 5, yPos, "%s in %d s. READY or SKIP?   ", message, secLeft);
-            } else {
-                uiPrint(TEXT_MEDIUM, 5, yPos, "%s: tap READY or SKIP", message);
-            }
+            drawAutoStart(secLeft);
             controller.print(1, 0, "A=Ready X=Skip ");
         }
 
@@ -304,7 +281,7 @@ inline bool waitReadyOrSkip(int yPos, const char* message, int autoStartSec) {
         if (controller.get_digital_new_press(DIGITAL_X) || (tap && TapReader::inside(SKIP_BUTTON, x, y))) {
             return true;
         }
-        if (controller.get_digital_new_press(DIGITAL_A) || (tap && TapReader::inside(btnReady, x, y))) {
+        if (controller.get_digital_new_press(DIGITAL_A) || (tap && TapReader::inside(READY_BUTTON, x, y))) {
             pros::delay(300); // time to take the hand away
             return false;
         }

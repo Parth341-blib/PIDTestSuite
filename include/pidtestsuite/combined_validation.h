@@ -4,7 +4,38 @@
 #include "pidtestsuite/brain_ui.h"
 #include "pidtestsuite/push_check.h"
 
-inline void combinedPIDValidation() {
+// Draws the path a test drives, seen from above, with forward pointing up. The dot is where
+// the robot starts. legDone[i] is 1 for a leg that ended on target, 0 for one that did not
+// and -1 for one still to come; `current` is the leg being driven (-1 for none).
+inline void uiPath(const float corners[][2], int legs, const int* legDone, int current) {
+    constexpr int X = 20, Y = 48, W = 190, H = 118, HALF = 4;
+    float left = 0, right = 0, top = 0;
+    for (int i = 0; i <= legs; i++) {
+        left = std::min(left, corners[i][0]);
+        right = std::max(right, corners[i][0]);
+        top = std::max(top, corners[i][1]);
+    }
+    const float scale = std::min(W / (right - left), H / top);
+    const int startX = X + (int)((W - (right - left) * scale) / 2 - left * scale);
+    auto px = [&](int i) { return startX + (int)(corners[i][0] * scale); };
+    auto py = [&](int i) { return Y + H - (int)(corners[i][1] * scale); };
+
+    // Legs still to come first, so that finished ones are drawn over the shared corners
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < legs; i++) {
+            bool plain = legDone[i] < 0 && i != current;
+            if (plain != (pass == 0)) continue;
+            uint32_t color = i == current ? UI_WHITE : plain ? 0x4A5666 : legDone[i] ? UI_GREEN : UI_RED;
+            uiFill(std::min(px(i), px(i + 1)) - HALF, std::min(py(i), py(i + 1)) - HALF,
+                   std::max(px(i), px(i + 1)) + HALF, std::max(py(i), py(i + 1)) + HALF, color);
+        }
+    }
+    pros::screen::set_pen(UI_BLUE);
+    pros::screen::fill_circle(px(0), py(0), 10);
+}
+
+// Returns false if the person went back before anything ran.
+inline bool combinedPIDValidation() {
     // --- Open detailed log file ---
     FILE* lf = fopen("/usd/combined_pid_val.csv", "w");
     if (lf) {
@@ -69,7 +100,7 @@ inline void combinedPIDValidation() {
     double lateralKP = lateral_controller.kP, lateralKD = lateral_controller.kD;
     double angularKP = angular_controller.kP, angularKD = angular_controller.kD;
 
-    // SKIP: drop any edits made on this screen and run with the gains in use now
+    // RESET: drop any edits made on this screen
     auto useCurrentGains = [&]() {
         lateralKP = lateral_controller.kP;
         lateralKD = lateral_controller.kD;
@@ -77,173 +108,22 @@ inline void combinedPIDValidation() {
         angularKD = angular_controller.kD;
     };
     
-    // Controller navigation state (outside the main loop)
-    int selectedRow = 0, selectedCol = 0;  // Current selection
-    uint32_t lastNavTime = 0;
-    bool screenDirty = true;  // Dirty flag to minimize redraws
-    
-    bool pidInputComplete = false;
-    while (!pidInputComplete) {
-        // Define buttons (outside screenDirty so they're accessible for touchscreen throughout loop)
-        UIButton btnLatEdit = {10, 75, 230, 110, 0x44CCFF, "EDIT", "LATERAL"};
-        UIButton btnAngEdit = {250, 75, 470, 110, 0xFFCC44, "EDIT", "ANGULAR"};
-        UIButton btnConfirm = {10, 120, 230, 155, 0x44CC44, "CONFIRM", "VALUES"};
-        UIButton btnCancel = {250, 120, 470, 155, 0xFF4444, "SKIP/USE", "CURRENT GAINS"};
-        
-        // ─── SCREEN REDRAW (only when state changes) ───
-        if (screenDirty) {
-            pros::screen::erase();
-            pros::screen::set_pen(0xFFFF00);
-            uiPrint(TEXT_MEDIUM, 5, 5, "=== PID VALUES INPUT ===");
-            pros::screen::set_pen(0xFFFFFF);
-            uiPrint(TEXT_SMALL, 5, 26, "Enter values from tuning sessions:");
-            pros::screen::set_pen(0x44CCFF);
-            uiPrint(TEXT_SMALL, 5, 41, "Lateral: kP=%.2f  kD=%.2f", lateralKP, lateralKD);
-            pros::screen::set_pen(0xFFCC44);
-            uiPrint(TEXT_SMALL, 5, 56, "Angular: kP=%.2f  kD=%.2f", angularKP, angularKD);
-            
-            // Draw all buttons first
-            drawButton(btnLatEdit);
-            drawButton(btnAngEdit);
-            drawButton(btnConfirm);
-            drawButton(btnCancel);
-            
-            // Highlight selected button with a white border
-            if (selectedRow == 0 && selectedCol == 0) {
-                // Draw thick white border around EDIT LATERAL
-                drawButtonHighlight(btnLatEdit);
-            } else if (selectedRow == 0 && selectedCol == 1) {
-                // Draw thick white border around EDIT ANGULAR
-                drawButtonHighlight(btnAngEdit);
-            } else if (selectedRow == 1 && selectedCol == 0) {
-                // Draw thick white border around CONFIRM
-                drawButtonHighlight(btnConfirm);
-            } else {  // selectedRow == 1 && selectedCol == 1
-                // Draw thick white border around SKIP
-                drawButtonHighlight(btnCancel);
+    bool start = uiValueScreen("PATH VALUES", "Drive  kP / kD", "Turn  kP / kD",
+        [&](int i, char* text, size_t size) {
+            snprintf(text, size, "%.1f / %.1f", i ? angularKP : lateralKP, i ? angularKD : lateralKD);
+        },
+        [&](int i) {
+            if (i == 0) {
+                if (inputDecimal("Drive kP", 0.3, 15.0, lateralKP)) inputDecimal("Drive kD", 0.0, 60.0, lateralKD);
+            } else {
+                if (inputDecimal("Turn kP", 0.5, 20.0, angularKP)) inputDecimal("Turn kD", 2.0, 80.0, angularKD);
             }
-            
-            pros::screen::set_pen(0xAAAAAA);
-            uiPrint(TEXT_SMALL, 5, 165, "U/D/L/R=Navigate | A=Select | X=Skip | B=Back");
-            
-            screenDirty = false;  // Mark screen as clean
-        }
-        
-        controller.print(0, 0, "Navigate: U/D/L/R");
-        controller.print(1, 0, "[%d,%d] A=Select X=Skip B=Back", selectedRow, selectedCol);
-        
-        uint32_t now = pros::millis();
-        
-        // Handle controller input
-        if (now - lastNavTime > 120) {  // 120ms debounce
-            if (controller.get_digital(DIGITAL_UP)) {
-                if (selectedRow != 0) {
-                    selectedRow = 0;
-                    screenDirty = true;
-                }
-                lastNavTime = now;
-            } else if (controller.get_digital(DIGITAL_DOWN)) {
-                if (selectedRow != 1) {
-                    selectedRow = 1;
-                    screenDirty = true;
-                }
-                lastNavTime = now;
-            } else if (controller.get_digital(DIGITAL_LEFT)) {
-                if (selectedCol != 0) {
-                    selectedCol = 0;
-                    screenDirty = true;
-                }
-                lastNavTime = now;
-            } else if (controller.get_digital(DIGITAL_RIGHT)) {
-                if (selectedCol != 1) {
-                    selectedCol = 1;
-                    screenDirty = true;
-                }
-                lastNavTime = now;
-            }
-        }
-        
-        // Handle button A (select)
-        if (controller.get_digital_new_press(DIGITAL_A)) {
-            if (selectedRow == 0 && selectedCol == 0) {
-                // Edit Lateral kP
-                if (inputDecimal("Lateral kP", 0.3, 15.0, lateralKP)) {
-                    // Edit Lateral kD
-                    inputDecimal("Lateral kD", 0.0, 60.0, lateralKD);
-                }
-                screenDirty = true;  // Redraw menu after returning from inputDecimal
-            } else if (selectedRow == 0 && selectedCol == 1) {
-                // Edit Angular kP
-                if (inputDecimal("Angular kP", 0.5, 20.0, angularKP)) {
-                    // Edit Angular kD
-                    inputDecimal("Angular kD", 2.0, 80.0, angularKD);
-                }
-                screenDirty = true;  // Redraw menu after returning from inputDecimal
-            } else if (selectedRow == 1 && selectedCol == 0) {
-                // Confirm and start tests
-                pidInputComplete = true;
-                drainTouch();
-            } else if (selectedRow == 1 && selectedCol == 1) {
-                // Use the current gains and start tests
-                useCurrentGains();
-                pidInputComplete = true;
-                drainTouch();
-            }
-        }
-        
-        // Handle button X (skip)
-        if (controller.get_digital_new_press(DIGITAL_X)) {
-            useCurrentGains();
-            pidInputComplete = true;
-            drainTouch();
-        }
-        
-        // Handle button B (go back)
-        if (controller.get_digital_new_press(DIGITAL_B)) {
-            // Leave without running any tests or changing any gains
-            if (lf) fclose(lf);
-            drainTouch();
-            return;
-        }
-        
-        // Handle touchscreen
-        pros::screen_touch_status_s_t t = pros::screen::touch_status();
-        if (t.touch_status == pros::E_TOUCH_PRESSED) {
-            if (t.x >= btnLatEdit.x0 && t.x <= btnLatEdit.x1 && t.y >= btnLatEdit.y0 && t.y <= btnLatEdit.y1) {
-                selectedRow = 0;
-                selectedCol = 0;
-                // Edit Lateral kP
-                if (inputDecimal("Lateral kP", 0.3, 15.0, lateralKP)) {
-                    // Edit Lateral kD
-                    inputDecimal("Lateral kD", 0.0, 60.0, lateralKD);
-                }
-                screenDirty = true;  // Redraw after returning from inputDecimal
-            } else if (t.x >= btnAngEdit.x0 && t.x <= btnAngEdit.x1 && t.y >= btnAngEdit.y0 && t.y <= btnAngEdit.y1) {
-                selectedRow = 0;
-                selectedCol = 1;
-                // Edit Angular kP
-                if (inputDecimal("Angular kP", 0.5, 20.0, angularKP)) {
-                    // Edit Angular kD
-                    inputDecimal("Angular kD", 2.0, 80.0, angularKD);
-                }
-                screenDirty = true;  // Redraw after returning from inputDecimal
-            } else if (t.x >= btnConfirm.x0 && t.x <= btnConfirm.x1 && t.y >= btnConfirm.y0 && t.y <= btnConfirm.y1) {
-                selectedRow = 1;
-                selectedCol = 0;
-                // Confirm and start tests
-                pidInputComplete = true;
-                drainTouch();
-            } else if (t.x >= btnCancel.x0 && t.x <= btnCancel.x1 && t.y >= btnCancel.y0 && t.y <= btnCancel.y1) {
-                selectedRow = 1;
-                selectedCol = 1;
-                // Use the current gains and start tests
-                useCurrentGains();
-                pidInputComplete = true;
-                drainTouch();
-            }
-        }
-        
-        pros::delay(30);  // Small delay for responsiveness
+        },
+        useCurrentGains);
+    if (!start) {
+        // Leave without running any tests or changing any gains
+        if (lf) fclose(lf);
+        return false;
     }
 
     // Apply user-input or default PID values to the LIVE chassis controllers
@@ -289,38 +169,33 @@ inline void combinedPIDValidation() {
         const char* name;      // Short title for brain header
         const char* ctrlName;  // Short title for controller (max ~19 chars)
         const char* desc;      // Description of what robot does
-        const char* space;     // Space required (shown to operator)
-        const char* place;     // Placement instruction (shown to operator)
+        const char* space;     // Floor needed in front of the robot
+        const char* side;      // Which side of the robot has to be clear
+        int legs;              // Straight drives in the path
+        float corners[5][2];   // Start and end of each leg, for the picture
     };
     SubTest tests[7] = {
         {"24\" Fwd+Right 24\"",  "24 Fwd+Rt 24",
          "Move 24\" fwd, turn right 90, move 24\"",
-         "24\" ahead + 24\" to the RIGHT",
-         "Face STRAIGHT, clear 24\" ahead & 24\" right"},
+         "24 x 24\"", "to the right", 2, {{0, 0}, {0, 24}, {24, 24}}},
         {"24\" Fwd+Left 24\"",   "24 Fwd+Lt 24",
          "Move 24\" fwd, turn left 90, move 24\"",
-         "24\" ahead + 24\" to the LEFT",
-         "Face STRAIGHT, clear 24\" ahead & 24\" left"},
+         "24 x 24\"", "to the left", 2, {{0, 0}, {0, 24}, {-24, 24}}},
         {"24\" Square CW",       "24 Sq CW",
          "24\" square clockwise (4 sides, returns to start)",
-         "24\" ahead + 24\" to the RIGHT",
-         "Face STRAIGHT, clear 24\"x24\" area to front-right"},
+         "24 x 24\"", "to the right", 4, {{0, 0}, {0, 24}, {24, 24}, {24, 0}, {0, 0}}},
         {"24\" Square CCW",      "24 Sq CCW",
          "24\" square counter-clockwise (4 sides, returns to start)",
-         "24\" ahead + 24\" to the LEFT",
-         "Face STRAIGHT, clear 24\"x24\" area to front-left"},
+         "24 x 24\"", "to the left", 4, {{0, 0}, {0, 24}, {-24, 24}, {-24, 0}, {0, 0}}},
         {"48\" Fwd+Right 48\"",  "48 Fwd+Rt 48",
          "Move 48\" fwd, turn right 90, move 48\"",
-         "48\" ahead + 48\" to the RIGHT",
-         "Face STRAIGHT, clear 48\" ahead & 48\" right"},
+         "48 x 48\"", "to the right", 2, {{0, 0}, {0, 48}, {48, 48}}},
         {"48\" Fwd+Left 48\"",   "48 Fwd+Lt 48",
          "Move 48\" fwd, turn left 90, move 48\"",
-         "48\" ahead + 48\" to the LEFT",
-         "Face STRAIGHT, clear 48\" ahead & 48\" left"},
+         "48 x 48\"", "to the left", 2, {{0, 0}, {0, 48}, {-48, 48}}},
         {"120x48 Rect CW",       "120x48 Rect CW",
          "Rectangle 120x48 CW (4 sides, returns to start)",
-         "120\" ahead + 48\" to the RIGHT",
-         "Face STRAIGHT, clear 120\"x48\" area to front-right"},
+         "120 x 48\"", "to the right", 4, {{0, 0}, {0, 120}, {48, 120}, {48, 0}, {0, 0}}},
     };
 
     // Per-test results
@@ -344,60 +219,26 @@ inline void combinedPIDValidation() {
                  0, 0, 0, 0, false, startDetail);
     }
 
-    // ─── INITIAL INSTRUCTIONS ───────────────────────────────────────
-    pros::screen::erase();
-    pros::screen::set_pen(0x44CC44);
-    uiPrint(TEXT_MEDIUM, 5, 5, "=== COMBINED PID VALIDATION ===");
-    pros::screen::set_pen(0xFFFFFF);
-    uiPrint(TEXT_SMALL, 5, 28, "Validates angular + lateral PID working together.");
-    uiPrint(TEXT_SMALL, 5, 43, "  1. Robot runs 7 combo tests (moves + turns)");
-    uiPrint(TEXT_SMALL, 5, 58, "  2. 30 s gap between tests for repositioning");
-    uiPrint(TEXT_SMALL, 5, 73, "  3. Each test needs DIFFERENT placement & space");
-    uiPrint(TEXT_SMALL, 5, 88, "  4. Screen shows WHERE to place & space needed");
-    uiPrint(TEXT_SMALL, 5, 103, "  5. Hands OFF while it moves! SKIP (or X) stops it");
-    pros::screen::set_pen(0xFFFF00);
-    uiPrint(TEXT_SMALL, 5, 118, "  Using YOUR PID values from tuning:");
-    pros::screen::set_pen(0x44CCFF);
-    uiPrint(TEXT_SMALL, 5, 133, "  Lat kP=%.2f kD=%.2f  |  Ang kP=%.2f kD=%.2f",
-        lateral_controller.kP, lateral_controller.kD, angular_controller.kP, angular_controller.kD);
-    pros::screen::set_pen(0xFF8800);
-    uiPrint(TEXT_SMALL, 5, 148, "  FIRST: %s", tests[0].space);
-    uiPrint(TEXT_SMALL, 5, 163, "  %s", tests[0].place);
-    controller.print(0, 0, "Combined PID Val");
-
-    bool skipNext = waitReadyOrSkip(178, "Start", 30);
-
     // Shows where to put the robot for test `next`, then READY or SKIP.
     // Returns true for SKIP. After a hand push somebody is holding the robot,
     // so it never starts by itself then.
     auto promptNextTest = [&](int next, bool afterPush) -> bool {
-        pros::screen::erase();
-        pros::screen::set_pen(0x44CC44);
-        if (afterPush) {
-            uiPrint(TEXT_MEDIUM, 5, 5, "Test %d SKIPPED", next);
-        } else {
-            uiPrint(TEXT_MEDIUM, 5, 5,
-                "Test %d DONE | pe=%.1f\" ae=%.1f", next, testPosErr[next - 1], testAngErr[next - 1]);
-        }
-
-        pros::screen::set_pen(0xFFFFFF);
-        uiPrint(TEXT_MEDIUM, 5, 30,
-            "NEXT: Test %d/%d - %s", next + 1, NUM_TESTS, tests[next].name);
-        uiPrint(TEXT_SMALL, 5, 52, "%s", tests[next].desc);
-
-        pros::screen::set_pen(0xFF8800);
-        uiPrint(TEXT_SMALL, 5, 70, "PLACEMENT:");
-        pros::screen::set_pen(0xFFFF00);
-        uiPrint(TEXT_SMALL, 5, 85, "  Space: %s", tests[next].space);
-        uiPrint(TEXT_SMALL, 5, 100, "  %s", tests[next].place);
-
-        pros::screen::set_pen(0xFFFFFF);
-        uiPrint(TEXT_SMALL, 5, 120, "Pick up robot, place at NEW position,");
-        uiPrint(TEXT_SMALL, 5, 135, "point STRAIGHT, set down, tap READY.");
+        char title[16], note[32] = "";
+        snprintf(title, sizeof(title), "PATH %d/%d", next + 1, NUM_TESTS);
+        if (next > 0 && testCompleted[next - 1])
+            snprintf(note, sizeof(note), "last error %.1f\"", testPosErr[next - 1]);
+        const int legDone[4] = {-1, -1, -1, -1};
+        uiScreen(title, note);
+        uiPath(tests[next].corners, tests[next].legs, legDone, -1);
+        uiText(UI_SMALL, 240, 48, 230, UIAlign::LEFT, UI_GRAY, UI_BLACK, "Clear floor");
+        uiText(UI_LARGE, 238, 72, 234, UIAlign::LEFT, UI_WHITE, UI_BLACK, "%s", tests[next].space);
+        uiText(UI_MEDIUM, 240, 124, 230, UIAlign::LEFT, UI_AMBER, UI_BLACK, "%s", tests[next].side);
 
         controller.print(0, 0, "Next:%s", tests[next].ctrlName);
-        return waitReadyOrSkip(178, "Next test", afterPush ? 0 : 30);
+        return waitReadyOrSkip(afterPush ? 0 : 30);
     };
+
+    bool skipNext = promptNextTest(0, false);
 
     // SKIP: the test stays out of the results; check the odom pod by hand instead.
     auto skipTest = [&](int t, const char* when) {
@@ -416,15 +257,19 @@ inline void combinedPIDValidation() {
         }
 
         // Show test info
-        pros::screen::erase();
-        pros::screen::set_pen(0xFFFFFF);
-        uiPrint(TEXT_MEDIUM, 5, 5,
-            "Test %d/%d: %s", t + 1, NUM_TESTS, tests[t].name);
-        uiPrint(TEXT_SMALL, 5, 26, "%s", tests[t].desc);
-        pros::screen::set_pen(0xAAAAAA);
-        uiPrint(TEXT_SMALL, 5, 41, "Space: %s", tests[t].space);
-        pros::screen::set_pen(0xFFFF00);
-        uiPrint(TEXT_SMALL, 5, 56, "Running...");
+        char title[16];
+        snprintf(title, sizeof(title), "PATH %d/%d", t + 1, NUM_TESTS);
+        int legDone[4] = {-1, -1, -1, -1};
+        int leg = 0;  // leg being driven, or driven last
+        uiScreen(title);
+        uiPath(tests[t].corners, tests[t].legs, legDone, 0);
+        uiText(UI_SMALL, 330, 200, 140, UIAlign::RIGHT, UI_AMBER, UI_BLACK, "hands off");
+
+        // The error of the last step, next to the path
+        auto showError = [&](double error, const char* unit, const char* label, bool good) {
+            uiText(UI_LARGE, 240, 60, 230, UIAlign::CENTER, good ? UI_GREEN : UI_RED, UI_BLACK, "%.1f%s", error, unit);
+            uiText(UI_SMALL, 240, 124, 230, UIAlign::CENTER, UI_GRAY, UI_BLACK, "%s", label);
+        };
         controller.print(0, 0, "T%d/%d %s", t + 1, NUM_TESTS, tests[t].ctrlName);
         controller.print(1, 0, "X=Skip         ");
 
@@ -446,9 +291,7 @@ inline void combinedPIDValidation() {
 
             // Warn if battery is low — results will be degraded
             if (battMv < LOW_BATTERY_MV) {
-                pros::screen::set_pen(0xFF4444);
-                uiPrint(TEXT_SMALL, 5, 56,
-                    "LOW BATTERY %dmV - results may be inaccurate!", battMv);
+                uiText(UI_SMALL, 244, 6, 226, UIAlign::RIGHT, UI_AMBER, UI_BLACK, "LOW BATTERY");
                 controller.print(1, 0, "LOW BATT %dmV!", battMv);
                 char warnDetail[80];
                 snprintf(warnDetail, sizeof(warnDetail),
@@ -469,6 +312,7 @@ inline void combinedPIDValidation() {
             if (skipButton.pressed()) return;
             stepNum++;
             totalMoves++;
+            uiPath(tests[t].corners, tests[t].legs, legDone, leg);
             lemlib::MoveToPointParams params;
             params.forwards = forwards;
             params.maxSpeed = 127;
@@ -504,10 +348,10 @@ inline void combinedPIDValidation() {
                      xErr, yErr, moveDist, durMs, timedOut, detail);
             logTrajectory(t, p.x, p.y);
 
-            pros::screen::set_pen(pe < 1.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-            uiPrint(TEXT_SMALL, 5, 56 + stepNum * 15,
-                "  %s -> (%.1f,%.1f) h=%.1f pe=%.1f\" ae=%.1f",
-                moveDesc, p.x, p.y, p.theta, pe, ae);
+            legDone[leg] = pe < 1.0;
+            uiPath(tests[t].corners, tests[t].legs, legDone, -1);
+            showError(pe, "\"", "position", legDone[leg]);
+            leg++;
         };
 
         auto doTurn = [&](float heading, float expH, const char* turnDesc) {
@@ -568,10 +412,7 @@ inline void combinedPIDValidation() {
                      turnDriftX, turnDriftY, 0, durMs, timedOut, detail);
             logTrajectory(t, p.x, p.y);
 
-            pros::screen::set_pen(ae < 2.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-            uiPrint(TEXT_SMALL, 5, 56 + stepNum * 15,
-                "  %s -> h=%.1f ae=%.1f drft=%.1f r=%d",
-                turnDesc, p.theta, ae, turnDrift, retries);
+            showError(ae, UI_DEG, "turn", ae < 2.0);
         };
 
         // Execute the test steps
@@ -655,9 +496,9 @@ inline void combinedPIDValidation() {
             continue;
         }
 
-        // The robot has stopped, so take SKIP away; the RESULT line needs the space
-        pros::screen::set_pen(0x000000);
-        pros::screen::fill_rect(SKIP_BUTTON.x0 - 5, SKIP_BUTTON.y0 - 5, SKIP_BUTTON.x1 + 5, SKIP_BUTTON.y1 + 4);
+        // The robot has stopped, so take SKIP and the warning away
+        uiFill(SKIP_BUTTON.x0, SKIP_BUTTON.y0, SKIP_BUTTON.x1, SKIP_BUTTON.y1, UI_BLACK);
+        uiFill(330, 200, 469, 224, UI_BLACK);
 
         // Get final position for this test
         pros::delay(500);
@@ -696,12 +537,7 @@ inline void combinedPIDValidation() {
                  finalP.x, finalP.y, finalP.theta, finalPE, finalAE,
                  finalXE, finalYE, 0, 0, false, summary);
 
-        // Show test result
-        int resultY = 60 + (stepNum + 1) * 15;
-        pros::screen::set_pen(finalPE < 2.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-        uiPrint(TEXT_SMALL, 5, resultY,
-            "RESULT: pos=(%.1f,%.1f) h=%.1f | pe=%.1f\" ae=%.1f",
-            finalP.x, finalP.y, finalP.theta, finalPE, finalAE);
+        showError(finalPE, "\"", "end position", finalPE < 2.0);
 
         controller.print(0, 0, "T%d pe=%.1f ae=%.1f", t + 1, finalPE, finalAE);
 
@@ -712,7 +548,6 @@ inline void combinedPIDValidation() {
     // ─── SESSION SUMMARY & INSIGHTS ─────────────────────────────────
     double totalPosErr = 0, totalAngErr = 0;
     double maxPosErr = 0, maxAngErr = 0;
-    int worstPosTest = 0, worstAngTest = 0;
     int completedCount = 0;
 
     for (int i = 0; i < NUM_TESTS; i++) {
@@ -720,8 +555,8 @@ inline void combinedPIDValidation() {
         completedCount++;
         totalPosErr += testPosErr[i];
         totalAngErr += testAngErr[i];
-        if (testPosErr[i] > maxPosErr) { maxPosErr = testPosErr[i]; worstPosTest = i; }
-        if (testAngErr[i] > maxAngErr) { maxAngErr = testAngErr[i]; worstAngTest = i; }
+        maxPosErr = std::max(maxPosErr, testPosErr[i]);
+        maxAngErr = std::max(maxAngErr, testAngErr[i]);
     }
     double avgPosErr = completedCount > 0 ? totalPosErr / completedCount : 0;
     double avgAngErr = completedCount > 0 ? totalAngErr / completedCount : 0;
@@ -886,54 +721,35 @@ inline void combinedPIDValidation() {
     if (lf) { fflush(lf); fclose(lf); }
 
     // ─── FINAL SUMMARY SCREEN ───────────────────────────────────────
-    pros::screen::erase();
-    pros::screen::set_pen(0x44CC44);
-    uiPrint(TEXT_MEDIUM, 5, 5, "=== COMBINED PID VALIDATION DONE ===");
-    pros::screen::set_pen(0xFFFFFF);
-    pros::screen::set_pen(0x44CCFF);
-    uiPrint(TEXT_SMALL, 5, 28, "Lat kP=%.2f kD=%.2f  |  Ang kP=%.2f kD=%.2f",
-        lateral_controller.kP, lateral_controller.kD, angular_controller.kP, angular_controller.kD);
-    pros::screen::set_pen(0xFFFFFF);
-    uiPrint(TEXT_SMALL, 5, 43, "Tests: %d/%d completed", completedCount, NUM_TESTS);
+    {
+        char title[24], position[16] = "-", angle[16] = "-";
+        snprintf(title, sizeof(title), "PATH  %d OF %d RUN", completedCount, NUM_TESTS);
+        uiScreen(title);
+        if (completedCount > 0) {
+            snprintf(position, sizeof(position), "%.1f\"", avgPosErr);
+            snprintf(angle, sizeof(angle), "%.1f" UI_DEG, avgAngErr);
+        }
+        uiValueBox(10, 38, 235, 140, "Average position error", position,
+                   completedCount == 0 ? UI_GRAY : avgPosErr < 2.0 ? UI_GREEN : UI_RED);
+        uiValueBox(245, 38, 470, 140, "Average turn error", angle,
+                   completedCount == 0 ? UI_GRAY : avgAngErr < 3.0 ? UI_GREEN : UI_RED);
 
-    if (completedCount == 0) {
-        pros::screen::set_pen(0xFF8800);
-        uiPrint(TEXT_SMALL, 5, 68, "Every test was skipped, so nothing was validated.");
-    } else {
-        pros::screen::set_pen(avgPosErr < 2.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-        uiPrint(TEXT_SMALL, 5, 58,
-            "Avg pos err: %.1f\"  Max: %.1f\" (%s)",
-            avgPosErr, maxPosErr, tests[worstPosTest].name);
-        pros::screen::set_pen(avgAngErr < 3.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-        uiPrint(TEXT_SMALL, 5, 73,
-            "Avg ang err: %.1f deg  Max: %.1f deg (%s)",
-            avgAngErr, maxAngErr, tests[worstAngTest].name);
-    }
-
-    if (closedCount > 0) {
-        pros::screen::set_pen(avgClosedErr < 3.0 ? (uint32_t)0x44CC44 : (uint32_t)0xFF4444);
-        uiPrint(TEXT_SMALL, 5, 88,
-            "Closed-loop (squares/rect) avg err: %.1f\"", avgClosedErr);
-    }
-    if (openCount > 0) {
-        pros::screen::set_pen(0xFFFFFF);
-        uiPrint(TEXT_SMALL, 5, 103,
-            "Open-loop (L-shapes) avg err: %.1f\"", avgOpenErr);
-    }
-
-    // Per-test summary
-    pros::screen::set_pen(0xAAAAAA);
-    for (int i = 0; i < NUM_TESTS && i < 7; i++) {
-        if (!testCompleted[i]) continue;
-        uiPrint(TEXT_SMALL, 5, 118 + i * 15,
-            "T%d %s: pos=%.1f\" ang=%.1f",
-            i + 1, tests[i].name, testPosErr[i], testAngErr[i]);
+        // Position error of each path, in order
+        for (int i = 0; i < NUM_TESTS; i++) {
+            int x = 10 + i * 66;
+            uiBox(x, 150, x + 63, 198, UI_CARD);
+            if (testCompleted[i]) {
+                uiText(UI_MEDIUM, x + 4, 158, 56, UIAlign::CENTER, testPosErr[i] < 2.0 ? UI_GREEN : UI_RED, UI_CARD,
+                       "%.1f", testPosErr[i]);
+            } else {
+                uiText(UI_MEDIUM, x + 4, 158, 56, UIAlign::CENTER, UI_GRAY, UI_CARD, "-");
+            }
+        }
     }
 
     if (completedCount == 0) controller.print(0, 0, "All skipped    ");
     else controller.print(0, 0, "PE:%.1f AE:%.1f", avgPosErr, avgAngErr);
     controller.print(1, 0, "See brain + logs");
 
-    // Wait for user to read, then return
-    pros::delay(5000);
+    return true;  // the menu keeps this screen up until a tap
 }
