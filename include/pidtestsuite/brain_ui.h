@@ -102,9 +102,9 @@ inline int uiTextWidth(const UIFont& font, const char* text) {
 }
 
 // Height of the box that uiText() fills: capitals plus room for the tails of g, p and y,
-// which the two big fonts do not have
+// which the big fonts do not have
 inline int uiTextHeight(const UIFont& font) {
-    return &font == &UI_LARGE || &font == &UI_HUGE ? font.height * 6 / 5 + 2 : font.height * 7 / 5 + 2;
+    return &font == &UI_MEDIUM ? font.height * 7 / 5 + 2 : font.height * 6 / 5 + 2;
 }
 
 // Print text in the box that starts at (x, y) and is w wide. The whole box is redrawn, so
@@ -120,7 +120,7 @@ inline void uiText(const UIFont& font, int x, int y, int w, UIAlign align, uint3
     va_end(args);
 
     const UIFont* fit = &font;
-    if (fit == &UI_HUGE && uiTextWidth(*fit, text) > w) fit = &UI_LARGE;
+    if ((fit == &UI_HUGE || fit == &UI_BIG) && uiTextWidth(*fit, text) > w) fit = &UI_LARGE;
     if (fit == &UI_LARGE && uiTextWidth(*fit, text) > w) fit = &UI_MEDIUM;
 
     int height = uiTextHeight(font);
@@ -154,18 +154,18 @@ inline void uiFrame(int x0, int y0, int x1, int y1, int width, uint32_t color) {
 inline void uiScreen(const char* title, uint32_t color = UI_GREEN) {
     pros::screen::set_eraser(UI_BLACK);
     pros::screen::erase();
-    uiText(UI_MEDIUM, 10, 4, 460, UIAlign::LEFT, color, UI_BLACK, "=== %s ===", title);
+    uiText(UI_MEDIUM, 10, 4, 460, UIAlign::CENTER, color, UI_BLACK, "=== %s ===", title);
 }
 
-// One dot per step: done dots are green or red, the current one is white.
+// One dot per step, in the middle between SKIP and READY: done dots are green or red, the current one is white.
 // results[i] is 1 for good, 0 for bad and -1 for skipped or not run. current is -1 if none runs.
 inline void uiDots(int count, int current, const int* results) {
-    constexpr int GAP = 16;
+    constexpr int GAP = 15;
     for (int i = 0; i < count; i++) {
-        int x = 463 - (count - 1 - i) * GAP;
+        int x = 240 + (2 * i - count + 1) * GAP / 2;
         pros::screen::set_pen(i == current ? UI_WHITE : results[i] < 0 ? 0x555555
                               : results[i] ? UI_GREEN : UI_RED);
-        pros::screen::fill_circle(x, 20, i == current ? 7 : 5);
+        pros::screen::fill_circle(x, 208, i == current ? 7 : 5);
     }
 }
 
@@ -270,13 +270,15 @@ inline const UIButton VERDICT_BUTTONS[VERDICT_COUNT] = {
 };
 inline constexpr int VERDICT_COLUMNS[2] = {2, 3};  // buttons in each row
 
-// Result of one move: the error on the left, what is next on the right
+// Result of one move: the error on the left, what is next on the right.
+// After the last move there is no next, and the error is in the middle.
 inline void uiStepResult(const char* error, const char* verdict, bool good, const char* next) {
     uint32_t color = good ? UI_GREEN : UI_RED;
-    uiText(UI_HUGE, 10, 50, 290, UIAlign::CENTER, color, UI_BLACK, "%s", error);
+    int w = next ? 290 : 460;
+    uiText(UI_HUGE, 10, 50, w, UIAlign::CENTER, color, UI_BLACK, "%s", error);
     // A small error with something else wrong, such as a wobble on the way, is a warning
     if (good && strcmp(verdict, VERDICT_WORDS[LOOKS_GOOD]) != 0) color = UI_ORANGE;
-    uiText(UI_MEDIUM, 10, 140, 290, UIAlign::CENTER, color, UI_BLACK, "%s", verdict);
+    uiText(UI_MEDIUM, 10, 140, w, UIAlign::CENTER, color, UI_BLACK, "%s", verdict);
     if (!next) return;
     uiText(UI_MEDIUM, 310, 66, 160, UIAlign::CENTER, UI_WHITE, UI_BLACK, "NEXT");
     uiText(UI_LARGE, 310, 100, 160, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%s", next);

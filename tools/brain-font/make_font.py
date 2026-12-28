@@ -11,8 +11,9 @@ HERE = pathlib.Path(__file__).parent
 OUT = HERE.parent.parent / "include/pidtestsuite/ui_font.h"
 ALL = [chr(c) for c in range(33, 127)] + ["\x7f"]  # 0x7F is drawn as a degree sign
 CAPS = list("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-+.,/%:!?'\"\x7f")
+WORDS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 DIGITS = list("0123456789-.%\"\x7f")
-FONTS = [("MEDIUM", 32, ALL), ("LARGE", 54, CAPS), ("HUGE", 100, DIGITS)]
+FONTS = [("MEDIUM", 32, ALL), ("LARGE", 54, CAPS), ("BIG", 78, WORDS), ("HUGE", 100, DIGITS)]
 
 words = []
 

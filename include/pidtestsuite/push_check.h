@@ -141,6 +141,7 @@ inline PodVerdict handPushCheck() {
     double wheelIn = 0, podIn = 0;
     int rumbledFaults = 0;
     uint32_t lastDraw = 0;
+    const char* shown = nullptr;  // message on the brain now
 
     // Forget presses made before this screen opened.
     controller.get_digital_new_press(DIGITAL_A);
@@ -148,8 +149,6 @@ inline PodVerdict handPushCheck() {
     controller.get_digital_new_press(DIGITAL_X);
 
     uiScreen("PUSH CHECK");
-    uiText(UI_MEDIUM, 10, 120, 110, UIAlign::LEFT, UI_WHITE, UI_BLACK, "Forward");
-    uiText(UI_MEDIUM, 10, 150, 110, UIAlign::LEFT, UI_WHITE, UI_BLACK, "Back");
     drawButton(btnRestart);
     drawButton(btnDone);
 
@@ -164,26 +163,20 @@ inline PodVerdict handPushCheck() {
         uint32_t now = pros::millis();
         if (now - lastDraw >= 100) {
             lastDraw = now;
-            PodStatus status = monitor.status();
             PodVerdict verdict = monitor.verdict();
-            // Once something failed, keep showing it even if the pod recovers.
-            PodStatus shown = (verdict == PodVerdict::FAIL && status == PodStatus::OK)
-                                  ? monitor.firstFault() : status;
-            uint32_t color = verdict == PodVerdict::FAIL ? UI_RED
-                           : status == PodStatus::WAITING ? UI_WHITE : UI_GREEN;
-            uiText(UI_LARGE, 10, 36, 460, UIAlign::CENTER, color, UI_BLACK, "%s",
-                   verdict == PodVerdict::PASS ? "POD WORKS" : podStatusName(shown));
-            uiText(UI_MEDIUM, 10, 85, 460, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%s",
-                   verdict == PodVerdict::PASS ? "Good to tune" : podStatusHint(shown));
-
-            // How much good travel there was each way, out of what is needed to pass
-            drawProgressBar(130, 127, 340, 16, (int)(monitor.forwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN), UI_GREEN);
-            drawProgressBar(130, 157, 340, 16, (int)(monitor.backwardTravel() * 100 / PodMonitor::PASS_TRAVEL_IN), UI_GREEN);
-
+            const char* message = pushCheckMessage(monitor);
+            if (message != shown) {
+                shown = message;
+                uiFill(10, 70, 470, 150, UI_BLACK);
+                if (verdict == PodVerdict::INCOMPLETE)
+                    uiText(UI_LARGE, 10, 84, 460, UIAlign::CENTER, UI_WHITE, UI_BLACK, "%s", message);
+                else
+                    uiText(UI_BIG, 10, 76, 460, UIAlign::CENTER,
+                           verdict == PodVerdict::PASS ? UI_GREEN : UI_RED, UI_BLACK, "%s", message);
+            }
             controller.print(0, 0, "%-15s",
-                verdict == PodVerdict::PASS ? "POD OK   A=Done"
-                : verdict == PodVerdict::FAIL ? "POD PROBLEM!"
-                                              : "Push fwd + back");
+                verdict == PodVerdict::PASS ? "POD INTACT A=OK"
+                : verdict == PodVerdict::FAIL ? podStatusName(monitor.shownFault()) : message);
         }
 
         int x = 0, y = 0;

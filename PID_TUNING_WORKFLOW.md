@@ -12,7 +12,7 @@ The screens use few words, so you can read them from a few steps away.
 - Numbers are **green** when they are good and **red** when they are not.
 - An **orange title**, such as BACK ON TAPE, is something you have to do.
 - **READY** (A) is always bottom right and **SKIP** (X) bottom left. **READY 10** counts down: the robot starts by itself at 0. READY without a number waits for you.
-- The row of dots is one dot per move: green or red when done, white while it runs, gray if it was skipped or is still to come.
+- The row of dots at the bottom is one dot per move: green or red when done, white while it runs, gray if it was skipped or is still to come.
 
 Everything else the tools measure goes to the log files on the SD card.
 

@@ -37,7 +37,8 @@ yours there when you add a screen.
 ## What it does not show
 
 - The robot is pretend. Every move ends close to its target, so the numbers on
-  screen mean nothing about your real gains.
+  screen mean nothing about your real gains. In the browser, PUSH CHECK pushes the
+  robot for you: the pod works the first time you open it and skips the second time.
 - The tools draw their own letters, so those match the brain. Text printed with
   `pros::screen::print` uses a font that is only close to the brain's own.
 - It cannot catch problems in motors, sensors, wiring or the SD card.

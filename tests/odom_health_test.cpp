@@ -3,6 +3,7 @@
 
 #include "pidtestsuite/odom_health.h"
 #include <cstdio>
+#include <cstring>
 
 static int failures = 0;
 
@@ -119,6 +120,34 @@ static void unpluggedSensors() {
     CHECK(pod.faultCount() == 1);
 }
 
+static void brainMessages() {
+    auto says = [](const Push& p, const char* text) { return !std::strcmp(pushCheckMessage(p.monitor), text); };
+    Push good;
+    CHECK(says(good, "PUSH FORWARD"));
+    good.roll(20, 1.0);
+    CHECK(says(good, "PUSH BACK"));
+    good.roll(-20, 1.0);
+    CHECK(says(good, "POD INTACT"));
+    good.roll(5, 0.0);
+    CHECK(says(good, "POD SKIPPING"));
+    good.roll(20, 1.0); // works again, but it did cut out
+    CHECK(says(good, "POD SKIPPING"));
+
+    const double podScales[] = {-1.0, 0.6, 1.5};
+    for (double podScale : podScales) {
+        Push bad;
+        bad.roll(10, podScale);
+        CHECK(says(bad, "POD SKIPPING"));
+    }
+
+    // Not the pod's fault
+    Push idle, unplugged;
+    idle.roll(10, 1.0, 0.0);
+    CHECK(says(idle, "WHEELS STUCK"));
+    for (int i = 0; i < 50; i++) unplugged.monitor.update(0, 0, false, true);
+    CHECK(says(unplugged, "MOTOR UNPLUGGED"));
+}
+
 static void medianIgnoresBadMotors() {
     double out = 0;
     double slipping[] = {10, 0, 10.2};
@@ -129,12 +158,11 @@ static void medianIgnoresBadMotors() {
     CHECK(!medianReading(none, 2, out));
 }
 
-static void textFitsTheScreen() {
+static void textFitsTheController() {
     for (int i = 0; i <= (int)PodStatus::DRIVE_UNPLUGGED; i++) {
         PodStatus s = (PodStatus)i;
         CHECK(podStatusName(s)[0] != '\0');
-        CHECK(std::snprintf(nullptr, 0, "%s", podStatusName(s)) <= 30);
-        CHECK(std::snprintf(nullptr, 0, "%s", podStatusHint(s)) <= 60);
+        CHECK(std::strlen(podStatusName(s)) <= 15); // one controller line
     }
 }
 
@@ -148,7 +176,8 @@ int main() {
     gearSlopOnDirectionChangeIsForgiven();
     unpluggedSensors();
     medianIgnoresBadMotors();
-    textFitsTheScreen();
+    brainMessages();
+    textFitsTheController();
     std::printf(failures ? "%d check(s) failed\n" : "All odom health checks passed\n", failures);
     return failures ? 1 : 0;
 }

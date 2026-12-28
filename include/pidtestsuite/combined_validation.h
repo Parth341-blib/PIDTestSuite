@@ -305,7 +305,7 @@ inline bool combinedPIDValidation() {
 
             // Warn if battery is low — results will be degraded
             if (battMv < LOW_BATTERY_MV) {
-                uiText(UI_MEDIUM, 270, 4, 200, UIAlign::RIGHT, UI_ORANGE, UI_BLACK, "LOW BATTERY");
+                uiText(UI_MEDIUM, 190, 192, 280, UIAlign::RIGHT, UI_ORANGE, UI_BLACK, "LOW BATTERY");
                 controller.print(1, 0, "LOW BATT %dmV!", battMv);
                 char warnDetail[80];
                 snprintf(warnDetail, sizeof(warnDetail),

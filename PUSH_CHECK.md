@@ -5,19 +5,25 @@ If the odom pod is loose, lifted or unplugged, every tuning result is wrong. Thi
 ## Run the check
 
 1. In the tuning menu, tap **7. PUSH CHECK**. The drive motors go loose.
-2. Push the robot forward about 1 to 2 ft, then back the same way. Keep all wheels on the floor and do not hit anything.
+2. The screen says **PUSH FORWARD**. Push the robot forward until it says **PUSH BACK** (about 1 ft), then push it back the same way. Keep all wheels on the floor and do not hit anything.
 3. Read the big words:
 
-| Screen | What to check |
+| Brain screen | Meaning |
 | --- | --- |
-| POD WORKS | Nothing, go and tune |
+| **POD INTACT** (green) | The pod counted all the way, both ways. Go and tune |
+| **POD SKIPPING** (red) | The pod did not follow the drive wheels. The controller says how, see below |
+| **WHEELS STUCK** (red) | The pod rolls but the drive wheels do not. All wheels on the floor, drive gears connected |
+| **MOTOR UNPLUGGED** (red) | Not a pod problem. Check the drive motor cables and port numbers |
+
+With POD SKIPPING, the controller screen shows what the pod did:
+
+| Controller | What to check |
+| --- | --- |
 | POD STUCK | Pod touches the floor, wheel and shaft turn, screws are tight |
 | POD BACKWARDS | Sign of the rotation sensor port in `drive.cpp` |
 | POD TOO LOW | Pod slips, or the wheel size or drive rpm in `drive.cpp` is wrong |
 | POD TOO HIGH | Drive wheels slip, or the wheel size or drive rpm is wrong |
-| WHEELS STUCK | All wheels on the floor, drive gears connected |
 | POD UNPLUGGED | Rotation sensor cable and port number |
-| MOTOR UNPLUGGED | Drive motor cables and port numbers |
 
 A problem stays on the screen even if the pod starts working again, because a pod that cuts out now and then also ruins tuning. After a fix, tap **RESTART** (X). Tap **DONE** (A) to leave. Results are added to `/usd/push_check.csv`.
 

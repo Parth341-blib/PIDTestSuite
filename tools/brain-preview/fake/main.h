@@ -168,7 +168,7 @@ public:
     void turnToHeading(float theta, int timeout, TurnToHeadingParams = {}, bool async = true);
     void moveToPoint(float x, float y, int timeout, MoveToPointParams = {}, bool async = true);
     void cancelMotion();
-    void cancelAllMotions() { cancelMotion(); }
+    void cancelAllMotions();
     bool isInMotion();
     void waitUntilDone();
     void calibrate(bool = true) {}

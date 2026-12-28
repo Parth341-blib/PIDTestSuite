@@ -46,7 +46,7 @@ struct Robot {
     float turnError = 0.6f, driveError = 0.4f;  // how far from the target a move ends
     double imuOffset = 0.02;
     double imuDrift = 0;  // degrees per second
-    bool pushed = false, podStuck = false;  // hand-push check: robot is rolled back and forth
+    bool pushed = false, podStuck = false, motorsUnplugged = false;  // hand-push check: robot is rolled back and forth
 } robot;
 
 bool live = false;
@@ -105,6 +105,7 @@ double pros::Motor::get_temperature() const { return robot.motorTemp; }
 double pros::IMU::get_heading() const { return std::fmod(chassis.getPose().theta + robot.imuOffset + robot.imuDrift * clockMs / 1000 + 360.0, 360.0); }
 static double pushedInches() { return robot.pushed ? 20 * std::sin(clockMs / 1500.0) : 0; }
 std::vector<double> pros::MotorGroup::get_position_all() const {
+    if (robot.motorsUnplugged) return {INFINITY, INFINITY, INFINITY};
     double degrees = pushedInches() / (M_PI * 3.25) * (600.0 / 450) * 360;
     return {degrees, degrees, degrees};
 }
@@ -150,6 +151,12 @@ void lemlib::Chassis::moveToPoint(float x, float y, int, MoveToPointParams, bool
     startMove({x + robot.driveError / 4, y + robot.driveError, getPose().theta}, async);
 }
 void lemlib::Chassis::cancelMotion() { from = to = getPose(); moveMs = 0; }
+void lemlib::Chassis::cancelAllMotions() {
+    cancelMotion();
+    // Only the push check calls this. In the browser, its pod works the first time and
+    // skips the second time, and so on.
+    if (live) { robot.podStuck = robot.pushed && !robot.podStuck; robot.pushed = true; }
+}
 bool lemlib::Chassis::isInMotion() { return moveMs && pros::millis() - moveStart < moveMs; }
 void lemlib::Chassis::waitUntilDone() { while (isInMotion()) pros::delay(10); }
 
@@ -277,11 +284,13 @@ void playEverything() {
     for (auto& h : {std::pair<const char*, Robot>{"health-good", good}, {"health-warm", warm}, {"health-bad", bad}})
         play(h.first, h.second, {{"HEALTH", "B", 1, 2000}}, robotHealthCheck);
 
-    Robot push = good, stuck = good;
+    Robot push = good, stuck = good, unplugged = good;
+    unplugged.motorsUnplugged = true;
     push.pushed = stuck.pushed = stuck.podStuck = true;
     play("push-check-idle", good, {{"PUSH", "B", 1, 3000}}, [] { handPushCheck(); });
     play("push-check-pass", push, {{"PUSH", "X", 1, 9000}, {"PUSH", "tap:DONE", 1, 9000}}, [] { handPushCheck(); });
     play("push-check-fail", stuck, {{"PUSH", "tap:DONE", 1, 9000}}, [] { handPushCheck(); });
+    play("push-check-motors", unplugged, {{"PUSH", "tap:DONE", 1, 9000}}, [] { handPushCheck(); });
 
     play("number-input", good, {{"SAVE", "tap:+0.1"}, {"SAVE", "tap:-0.1"}, {"SAVE", "UP"}, {"SAVE", "RIGHT", 3},
                                 {"SAVE", "A"}, {"SAVE", "DOWN"}, {"SAVE", "tap:SAVE"}},

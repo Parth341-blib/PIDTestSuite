@@ -78,6 +78,8 @@ public:
 
     PodStatus status() const { return current; }
     PodStatus firstFault() const { return fault; } // OK if there was none
+    // The fault to show: the one happening now, or the first one if the pod recovered
+    PodStatus shownFault() const { return current == PodStatus::OK ? fault : current; }
     int faultCount() const { return faults; }
     double forwardTravel() const { return goodForward; }
     double backwardTravel() const { return goodBackward; }
@@ -155,18 +157,14 @@ inline const char* podStatusName(PodStatus s) {
     return "";
 }
 
-// One line on what to look at. Kept under 40 characters to fit the screen.
-inline const char* podStatusHint(PodStatus s) {
-    switch (s) {
-        case PodStatus::WAITING:            return "Roll it 1-2 ft forward, then back";
-        case PodStatus::OK:                 return "Keep going";
-        case PodStatus::STOPPED:            return "Pod on the floor? Check its wheel";
-        case PodStatus::BACKWARDS:          return "Flip its port sign in drive.cpp";
-        case PodStatus::READS_LOW:          return "Pod slips, or wrong wheel size";
-        case PodStatus::READS_HIGH:         return "Drive slips, or wrong wheel size";
-        case PodStatus::WHEELS_NOT_TURNING: return "All wheels down? Check drive gears";
-        case PodStatus::POD_UNPLUGGED:      return "Check its cable and port";
-        case PodStatus::DRIVE_UNPLUGGED:    return "Check drive cables and ports";
+// The one message on the brain. The exact fault is on the controller and in the log.
+inline const char* pushCheckMessage(const PodMonitor& monitor) {
+    if (monitor.verdict() == PodVerdict::PASS) return "POD INTACT";
+    if (monitor.verdict() == PodVerdict::FAIL) {
+        // These two are drive problems, so do not send anyone to look at the pod
+        PodStatus s = monitor.shownFault();
+        bool podIsFine = s == PodStatus::WHEELS_NOT_TURNING || s == PodStatus::DRIVE_UNPLUGGED;
+        return podIsFine ? podStatusName(s) : "POD SKIPPING";
     }
-    return "";
+    return monitor.forwardTravel() < PodMonitor::PASS_TRAVEL_IN ? "PUSH FORWARD" : "PUSH BACK";
 }
