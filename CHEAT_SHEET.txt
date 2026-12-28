@@ -6,7 +6,7 @@
 ┌──────────────────────────────────────────────────────┐
 │ Step 1: IMU Validation                               │
 ├──────────────────────────────────────────────────────┤
-│ Menu → "1. IMU VALIDATION"                           │
+│ Menu → "IMU"                                         │
 │ Lay a straight tape line on a flat floor (test 5)    │
 │ HOLD or LIFT the robot for test 2 (full speed!)      │
 │ 5 tests. Pass if the heading is off by less than:    │
@@ -18,56 +18,56 @@
 ┌──────────────────────────────────────────────────────┐
 │ Step 2: Lateral (Straight-Line) PID Tuning           │
 ├──────────────────────────────────────────────────────┤
-│ Menu → "3. LATERAL PID TUNING"                       │
+│ Menu → "DRIVE"                                       │
 │ Clear 80 inches straight ahead, mark start with tape │
 │                                                      │
 │ Observation Buttons:                                 │
-│ [1] OVERSHOOT   → raise kD (lower kP if it persists) │
-│ [2] UNDERSHOOT  → raise kP                           │
-│ [3] OSCILLATES  → lower kP, raise kD                 │
-│ [4] TOO SLOW    → raise kP, lower kD                 │
-│ [5] TOO AGGRO   → lower kP, raise kD                 │
-│ [6] LOOKS GOOD  → done, keep these values ✓          │
-│ [EXIT]          → stop, put the old values back      │
+│ [TOO FAR]  → raise kD (lower kP if it persists)      │
+│ [SHORT]    → raise kP                                │
+│ [WOBBLES]  → lower kP, raise kD                      │
+│ [SLOW]     → raise kP, lower kD                      │
+│ [JERKY]    → lower kP, raise kD                      │
+│ [GOOD]     → done, keep these values ✓               │
+│ [EXIT]     → stop, put the old values back           │
 │ No tap for 15 s → the tuner decides by itself        │
 │                                                      │
-│ ☞ WRITE DOWN when you see "FINAL: kP = X.XX kD = X" │
+│ ☞ WRITE DOWN the green numbers on the DONE screen    │
 │   Lateral:  kP = ____    kD = ____                   │
 └──────────────────────────────────────────────────────┘
                          ↓
 ┌──────────────────────────────────────────────────────┐
 │ Step 3: Angular (Rotation) PID Tuning                │
 ├──────────────────────────────────────────────────────┤
-│ Menu → "2. ANGULAR PID TUNING"                       │
+│ Menu → "TURN"                                        │
 │ Clear 4×4 foot area (robot spins in place)           │
 │                                                      │
 │ Observation Buttons: (Same as Step 2)                │
-│ [1] OVERSHOOT   → raise kD (lower kP if it persists) │
-│ [2] UNDERSHOOT  → raise kP                           │
-│ [3] OSCILLATES  → lower kP, raise kD                 │
-│ [4] TOO SLOW    → raise kP, lower kD                 │
-│ [5] TOO AGGRO   → lower kP, raise kD                 │
-│ [6] LOOKS GOOD  → done, keep these values ✓          │
-│ [EXIT]          → stop, put the old values back      │
+│ [TOO FAR]  → raise kD (lower kP if it persists)      │
+│ [SHORT]    → raise kP                                │
+│ [WOBBLES]  → lower kP, raise kD                      │
+│ [SLOW]     → raise kP, lower kD                      │
+│ [JERKY]    → lower kP, raise kD                      │
+│ [GOOD]     → done, keep these values ✓               │
+│ [EXIT]     → stop, put the old values back           │
 │ No tap for 15 s → the tuner decides by itself        │
 │                                                      │
-│ ☞ WRITE DOWN when you see "FINAL: kP = X.XX kD = X" │
+│ ☞ WRITE DOWN the green numbers on the DONE screen    │
 │   Angular:   kP = ____    kD = ____                  │
 └──────────────────────────────────────────────────────┘
                          ↓
 ┌──────────────────────────────────────────────────────┐
 │ Step 4: Combined Validation                          │
 ├──────────────────────────────────────────────────────┤
-│ Menu → "4. COMBINED VALIDATION"                      │
+│ Menu → "PATH"                                        │
 │                                                      │
-│ SCREEN: "PID VALUES INPUT"                           │
+│ SCREEN: "PATH VALUES"                                │
 │ Shows the values in use now. If you just tuned,      │
 │ they are already your tuned values.                  │
 │                                                      │
-│ Right?   → tap [CONFIRM VALUES]                      │
-│ Wrong?   → [EDIT LATERAL] / [EDIT ANGULAR]           │
-│            INC/DEC = 0.5 steps, +0.1/-0.1 = fine     │
-│ Undo edits → [SKIP/USE CURRENT GAINS]                │
+│ Right?   → tap [START]                               │
+│ Wrong?   → tap the Drive or Turn box                 │
+│            ±0.5 = big steps, ±0.1 = fine, then [SAVE]│
+│ Undo edits → [RESET]                                 │
 │ Leave    → B (runs nothing)                          │
 │                                                      │
 │ ⚠ Each test starts by itself after 30 s!             │
@@ -139,10 +139,10 @@ Pass? □ YES (use in code)  □ NO (re-tune Steps 2-3)
 | Problem | Solution |
 |---------|----------|
 | IMU validation fails | Restart with the robot level and still; check the IMU mount |
-| Odom looks wrong | Menu → "7. PUSH CHECK" (see PUSH_CHECK.md) |
+| Odom looks wrong | Menu → "PUSH" (see PUSH_CHECK.md) |
 | Need to stop a test | Tap SKIP, or X on the controller |
 | Lateral tuning won't converge | Check wheel traction; reduce starting kP |
-| Tuning oscillates | Tap OSCILLATES (lowers kP, raises kD) |
+| Tuning oscillates | Tap WOBBLES (lowers kP, raises kD) |
 | Combined test: high pos error | Increase lateral kP |
 | Combined test: high angle error | Increase angular kP |
 | Right turns worse than left | Check for mechanical asymmetry |

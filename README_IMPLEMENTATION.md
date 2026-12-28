@@ -1,5 +1,7 @@
 # ✅ PID Test Suite Enhancement - Complete Implementation
 
+> **Note:** this describes how the workflow was first built. The brain screens have been redesigned since, so the pictures and button names here are the old ones. [PID_TUNING_WORKFLOW.md](PID_TUNING_WORKFLOW.md) and [QUICK_REFERENCE.md](QUICK_REFERENCE.md) match the screens now.
+
 > These are notes on how the input screen was first added. For how the tuner works today, read [PID_TUNING_WORKFLOW.md](PID_TUNING_WORKFLOW.md).
 
 ## What You Asked For

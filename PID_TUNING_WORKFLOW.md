@@ -5,9 +5,20 @@ This document describes the comprehensive 4-step workflow for tuning and validat
 
 ---
 
+## Reading the screens
+
+The screens use few words, so you can read them from a few steps away.
+
+- **Green** means good or go, **red** means bad or be careful, and **orange** means you have to do something.
+- **Blue** marks the tuner's suggestion.
+- **READY** (A) is always bottom right and **SKIP** (X) bottom left. "auto 10 s" between them means the robot starts by itself then.
+- The row of dots is one dot per move: green or red when done, white while it runs, gray if it was skipped or is still to come.
+
+Everything else the tools measure goes to the log files on the SD card.
+
 ## Before you start: Push Check
 
-If the odom pod is loose or unplugged, every result is wrong. Tap **"7. PUSH CHECK"** in the menu and push the robot by hand to test it. [PUSH_CHECK.md](PUSH_CHECK.md) explains the messages.
+If the odom pod is loose or unplugged, every result is wrong. Tap **"PUSH"** in the menu and push the robot by hand to test it. [PUSH_CHECK.md](PUSH_CHECK.md) explains the messages.
 
 The **SKIP** button (X) stops a test while the robot is moving, or skips it before it starts, and leaves it out of the results. PUSH_CHECK.md covers that too.
 
@@ -32,7 +43,7 @@ The **SKIP** button (X) stops a test while the robot is moving, or skips it befo
 ### How to run:
 1. Put a straight **tape line** on a flat floor. Test 5 needs it.
 2. Clear 6 feet ahead of the robot and room for it to spin.
-3. From the **Tuning Menu**, tap **"1. IMU VALIDATION"** and follow the screen.
+3. From the **Tuning Menu**, tap **"IMU"** and follow the screen.
 4. After each test you can run it again or go on. Results go to `/usd/imu_validation.csv`.
 
 **⚠️ Safety:** hold or lift the robot for test 2. Tests 2 and 5 wait until you tap **READY** or press A. The first test, test 3 and test 4 start by themselves after 60 seconds.
@@ -56,47 +67,47 @@ The **SKIP** button (X) stops a test while the robot is moving, or skips it befo
 - Runs the robot forward and backward at various distances (12", 24", 48", 72")
 - Measures position accuracy (how far off the target it ends up)
 - Auto-classifies behavior based on trajectory:
-  - **Overshoot**: Robot moves past the target
-  - **Undershoot**: Robot stops short of the target
-  - **Oscillates**: Robot wobbles around the target
-  - **Too Slow**: Robot moves slowly, reaches target late
-  - **Too Aggressive**: Robot jerks abruptly
-  - **Looks Good**: Movement is smooth and accurate
+  - **Too far**: Robot moves past the target
+  - **Short**: Robot stops short of the target
+  - **Wobbles**: Robot wobbles around the target
+  - **Slow**: Robot moves slowly, reaches target late
+  - **Jerky**: Robot jerks abruptly
+  - **Good**: Movement is smooth and accurate
 
 ### How to run:
-1. From the **Tuning Menu**, tap **"3. LATERAL PID TUNING"**
+1. From the **Tuning Menu**, tap **"DRIVE"**
 2. Clear at least **80 inches** straight ahead of the robot. The longest drive is 72", and it can overshoot
 3. Mark the starting spot with tape and point the robot straight ahead
 4. Check the starting kP and kD on the input screen, then start. The robot runs up to **10 rounds** of 8 drives. Put it back on the tape mark after each drive
 5. After each round, tap the button that best describes what you saw
 6. The system will adjust kP and kD values based on your feedback
-7. Repeat until you tap **"6. LOOKS GOOD!"**, which always ends tuning with the current values
+7. Repeat until you tap **"GOOD"**, which always ends tuning with the current values
 
 ### How to respond to observations:
 
 | Button | What you saw | What the tuner changes |
 |--------|--------------|------------------------|
-| **1. OVERSHOOT** | Robot went past the target | Raises kD. Also lowers kP if the overshoot is large or keeps happening |
-| **2. UNDERSHOOT** | Robot stopped short | Raises kP. Also lowers kD a little if it keeps happening |
-| **3. OSCILLATES** | Robot wobbled around the target | Lowers kP and raises kD |
-| **4. TOO SLOW** | Robot was slow or timed out | Raises kP and lowers kD |
-| **5. TOO AGGRO** | Robot jerked or snapped | Lowers kP and raises kD |
-| **6. LOOKS GOOD!** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
+| **TOO FAR** | Robot went past the target | Raises kD. Also lowers kP if the overshoot is large or keeps happening |
+| **SHORT** | Robot stopped short | Raises kP. Also lowers kD a little if it keeps happening |
+| **WOBBLES** | Robot wobbled around the target | Lowers kP and raises kD |
+| **SLOW** | Robot was slow or timed out | Raises kP and lowers kD |
+| **JERKY** | Robot jerked or snapped | Lowers kP and raises kD |
+| **GOOD** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
 | **EXIT** | You want to stop | Puts back the values you started with |
 
-If you don't tap anything for 15 seconds, the tuner uses its own reading of the round. Press X to accept that reading right away.
+The screen shows the round's average error, and the tuner's own reading as a colored button. A small arrow says if the error went down (green) or up (red) since the last round. If you don't tap anything for 15 seconds, the tuner uses its own reading of the round. Press X to accept that reading right away.
 
 If no round is accepted after 10 rounds, the tuner finishes on the best values it tested.
 
 ### Final values:
 When the test completes, you'll see:
 ```
-=== LATERAL PID TUNING COMPLETE ===
-FINAL: kP = X.XX   kD = X.XX
-Started: kP=X.XX kD=X.XX
+DRIVE DONE          best error X.X"
+    kP X.XX         kD X.XX
+     Copy these into drive.cpp
 ```
 
-**📝 IMPORTANT: Write down the FINAL kP and kD values!** The brain forgets them when the program stops.
+**📝 IMPORTANT: Write down the final kP and kD values!** The brain forgets them when the program stops.
 
 Example:
 ```
@@ -121,34 +132,34 @@ These are only a guide, and your robot may need values outside them. This projec
 - Turns the robot to various angles (45°, 135°, 90°, 270°, 180°, 330°, then back to 0°)
 - Measures heading accuracy (how far off the target angle it ends up)
 - Auto-classifies rotation behavior:
-  - **Overshoot**: Robot rotates past the target angle
-  - **Undershoot**: Robot doesn't rotate far enough
-  - **Oscillates**: Robot wobbles back-and-forth during rotation
-  - **Too Slow**: Rotation completes slowly
-  - **Too Aggressive**: Rotation is jerky/snappy
-  - **Looks Good**: Rotation is smooth and accurate
+  - **Too far**: Robot rotates past the target angle
+  - **Short**: Robot doesn't rotate far enough
+  - **Wobbles**: Robot wobbles back-and-forth during rotation
+  - **Slow**: Rotation completes slowly
+  - **Jerky**: Rotation is jerky/snappy
+  - **Good**: Rotation is smooth and accurate
 
 ### How to run:
-1. From the **Tuning Menu**, tap **"2. ANGULAR PID TUNING"**
+1. From the **Tuning Menu**, tap **"TURN"**
 2. Clear a **4-foot square area** around the robot (it will rotate in place)
 3. Check the starting kP and kD on the input screen, then start. The robot runs up to **10 rounds** of 7 turns
 4. After each round, tap what you saw (same 7 buttons as lateral tuning)
 5. The system adjusts kP and kD based on your feedback
-6. Repeat until you tap **"6. LOOKS GOOD!"**, which always ends tuning with the current values
+6. Repeat until you tap **"GOOD"**, which always ends tuning with the current values
 
 ### How to respond to observations:
 
 | Button | What you saw | What the tuner changes |
 |--------|--------------|------------------------|
-| **1. OVERSHOOT** | Turned past the target angle | Raises kD. Also lowers kP if the overshoot is keeps happening |
-| **2. UNDERSHOOT** | Didn't turn far enough | Raises kP. Also lowers kD a little if it keeps happening |
-| **3. OSCILLATES** | Wobbled side to side | Lowers kP and raises kD |
-| **4. TOO SLOW** | Turn was slow or timed out | Raises kP and lowers kD |
-| **5. TOO AGGRO** | Turn was jerky or snapped | Lowers kP and raises kD |
-| **6. LOOKS GOOD!** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
+| **TOO FAR** | Turned past the target angle | Raises kD. Also lowers kP if the overshoot keeps happening |
+| **SHORT** | Didn't turn far enough | Raises kP. Also lowers kD a little if it keeps happening |
+| **WOBBLES** | Wobbled side to side | Lowers kP and raises kD |
+| **SLOW** | Turn was slow or timed out | Raises kP and lowers kD |
+| **JERKY** | Turn was jerky or snapped | Lowers kP and raises kD |
+| **GOOD** | Smooth and accurate | Nothing. Tuning ends and keeps these values |
 | **EXIT** | You want to stop | Puts back the values you started with |
 
-If you don't tap anything for 15 seconds, the tuner uses its own reading of the round. Press X to accept that reading right away.
+The screen shows the round's average error, and the tuner's own reading as a colored button. A small arrow says if the error went down (green) or up (red) since the last round. If you don't tap anything for 15 seconds, the tuner uses its own reading of the round. Press X to accept that reading right away.
 
 If no round is accepted after 10 rounds, the tuner finishes on the best values it tested.
 
@@ -157,12 +168,12 @@ Angular tuning doesn't take kD below 15, or below the kD you started with if tha
 ### Final values:
 When the test completes, you'll see:
 ```
-=== ANGULAR PID TUNING COMPLETE ===
-FINAL: kP = X.XX   kD = X.XX
-Started: kP=X.XX kD=X.XX
+TURN DONE           best error X.X°
+    kP X.XX         kD X.XX
+     Copy these into drive.cpp
 ```
 
-**📝 IMPORTANT: Write down the FINAL kP and kD values!** The brain forgets them when the program stops.
+**📝 IMPORTANT: Write down the final kP and kD values!** The brain forgets them when the program stops.
 
 Example:
 ```
@@ -203,33 +214,31 @@ These are only a guide, and your robot may need values outside them.
 2. Have your **Angular PID values** from Step 3
 
 #### 🚀 Starting the test:
-1. From the **Tuning Menu**, tap **"4. COMBINED VALIDATION"**
+1. From the **Tuning Menu**, tap **"PATH"**
 2. A screen shows the PID values in use now. If you tuned since the program started, these are already your tuned values:
    ```
-   === PID VALUES INPUT ===
-   Lateral: kP=3.45  kD=10.20
-   Angular: kP=3.80  kD=14.50
-
-   [EDIT LATERAL]    [EDIT ANGULAR]
-   [CONFIRM VALUES]  [SKIP/USE CURRENT GAINS]
+   PATH VALUES              tap to edit
+   [ Drive kP / kD ]  [ Turn kP / kD ]
+   [   3.5 / 10.2  ]  [  3.8 / 14.5  ]
+   [     RESET     ]  [    START     ]
    ```
 
 #### 📝 Checking your PID values:
 
-- **The values are right:** tap **[CONFIRM VALUES]**.
-- **You need to change them**, for example because the program was restarted: tap **[EDIT LATERAL]** or **[EDIT ANGULAR]**, set kP and then kD, then tap **[CONFIRM VALUES]**.
-  - [INC] and [DEC] change the value by 0.5. [+0.1] and [-0.1] change it by 0.1.
-- **You want to drop your edits:** tap **[SKIP/USE CURRENT GAINS]** (X). The tests run with the values that were in use before you opened this screen.
+- **The values are right:** tap **START**.
+- **You need to change them**, for example because the program was restarted: tap the **Drive** or **Turn** box, set kP and then kD, then tap **START**.
+  - The buttons change the value by 0.5 or 0.1. **SAVE** keeps it and **CANCEL** keeps the old one.
+- **You want to drop your edits:** tap **RESET** (X). It brings back the values from before you opened this screen. Then tap **START**.
 - **You want to leave:** press B. No test runs and nothing changes.
 
 #### 🤖 During the test:
 1. The robot runs tests 1-7, and tries a turn up to 3 more times if it ends more than 1.5° off
 2. Between tests, you'll see:
-   - Current position error (in inches)
-   - Angular error (in degrees)
-   - Instructions for **repositioning** the robot
-3. Pick up the robot, place it at the NEW starting position, tap **[READY]**
-4. The screen shows required space and placement alignment
+   - The position error of the last test (in inches)
+   - A picture of the next path from above. The blue dot is where the robot starts, facing up
+   - The clear floor it needs, and on which side
+3. Pick up the robot, place it at the NEW starting position, tap **READY**
+4. While the robot drives, each finished side of the path turns green (within 1 inch) or red
 5. **⚠️ The next test starts by itself after 30 seconds**, so be clear of the robot by then
 
 #### ✅ What to look for:
@@ -247,16 +256,12 @@ These are only a guide, and your robot may need values outside them.
 #### 📊 Final results:
 The test displays:
 ```
-=== COMBINED PID VALIDATION DONE ===
-Lat: kP=3.45 kD=10.20
-Ang: kP=3.80 kD=14.50
-Tests: 7/7 completed
-
-Avg pos err: 1.2"  Max: 2.5" (Test 5)
-Avg ang err: 2.1 deg  Max: 4.2 deg (Test 3)
+PATH  7 OF 7 RUN
+Average position error 1.2"    Average turn error 2.1°
+0.8  0.9  1.1  1.0  2.5  1.2  0.9    (one box per test)
 ```
 
-Plus detailed insights:
+The details go to `/usd/combined_pid_val.csv`:
 - Turn bias (left vs right turns)
 - Distance dependency (24" vs 48" tests)
 - Closed-loop accuracy (squares returning to origin)
@@ -322,7 +327,7 @@ Plus detailed insights:
 - Use a **straight, clear path** (80 inches minimum)
 - **Mark the target** line on the floor with tape
 - Observe: Does it overshoot? Oscillate? Stop short?
-- On the input screen, INC and DEC change a value by 0.5; the ±0.1 buttons fine-tune it
+- On the input screen, the ±0.5 buttons make big changes and the ±0.1 buttons fine-tune
 
 ### Angular Tuning:
 - Use a **clear, open area** (robot spins in place)
@@ -331,7 +336,7 @@ Plus detailed insights:
 
 ### Combined Validation:
 - **Triple-check your kP/kD values** before entering them
-- Use the input screen buttons: INC/DEC for big changes, +0.1/-0.1 for fine tuning
+- Use the input screen buttons: ±0.5 for big changes, ±0.1 for fine tuning
 - If position error is high, increase Lateral **kP**
 - If angle error is high, increase Angular **kP**
 - If tests oscillate, **increase kD** or lower kP
